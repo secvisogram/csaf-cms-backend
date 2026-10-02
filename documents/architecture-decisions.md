@@ -75,7 +75,7 @@ Additional features and requirements are:
 | OC1 | Time schedule    | The application should be finished until November 2022                                                                                                |
 | OC2 | IDE independence | No special IDE should be required. Use whatever fits your workflow. The repository should therefore not contain any IDE specific configuration files. |
 | OC3 | Testing          | Provide tests to ensure functional correctness. At least 95% test coverage is required.                                                               |
-| OC4 | Licensing        | The software must be available under the [MIT License](https://opensource.org/licenses/MIT).                                                          |
+| OC4 | Licensing        | The software must be available under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).                                           |
 
 ### Conventions
 
@@ -85,7 +85,7 @@ Additional features and requirements are:
 | C2  | Coding conventions         | This project is using the [oracle coding conventions](https://www.oracle.com/java/technologies/javase/codeconventions-introduction.html)                                          |
 | C3  | Language                   | The language used throughout the project is american English. (code comments, documentation, ...)                                                                                 |
 | C4  | Git commit conventions     | [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) are used for commit messages. GitHub issues shall be referenced in commit messages where applicable.       |
-| C5  | License                    | The following licenses are considered compatible with the MIT license: Apache 2.0, BSD                                                                                                                                |
+| C5  | License                    | The following licenses are considered compatible with the Apache License 2.0: MIT, BSD                                                                                            |
 | C6  | Markdown Lint              | Markdown files should be checked with Markdown-lint. This should be done in Github Actions                                                                                        |
 | C7  | Eslint                     | Javascript files should be checked with Eslint. This should be done in Github Actions                                                                                             |
 | C7  | Code Reviews               | A pull request has to be reviewed by another developer before it is merged to the main branch                                                                                     |
