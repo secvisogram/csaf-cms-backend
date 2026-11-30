@@ -360,7 +360,7 @@ public class AdvisoryListPageTest {
     @WithMockUser(username = "author1", authorities = {CsafRoles.ROLE_REGISTERED, CsafRoles.ROLE_AUTHOR})
     public void returnsTheFilterAndSortFields() throws Exception {
         insert("author1", "Draft", """
-                {"document": {"category": "csaf_base", "title": "Full",
+                {"document": {"category": "csaf_base", "csaf_version": "2.0", "title": "Full",
                   "distribution": {"tlp": {"label": "AMBER"}},
                   "publisher": {"name": "Example Inc."},
                   "tracking": {"id": "ID-F", "version": "1.0.0", "status": "final", "aliases": ["ALIAS-1"],
@@ -379,6 +379,7 @@ public class AdvisoryListPageTest {
         assertEquals("1.0.0", full.getTrackingVersion());
         assertEquals("final", full.getTrackingStatus());
         assertEquals("csaf_base", full.getCategory());
+        assertEquals("2.0", full.getCsafVersion());
         assertEquals("AMBER", full.getTlp());
         assertEquals("2024-01-01T08:00:00Z", full.getInitialReleaseDate());
         assertEquals("Example Inc.", full.getPublisherName());
@@ -392,11 +393,28 @@ public class AdvisoryListPageTest {
         assertEquals(List.of("ALIAS-1"), full.getAliases());
 
         assertNull(empty.getTrackingVersion());
+        assertNull(empty.getCsafVersion());
         assertNull(empty.getRevisionHistoryLength());
         assertNull(empty.getCritical());
         assertEquals(List.of(), empty.getCves());
         assertEquals(List.of(), empty.getVulnerabilityIds());
         assertEquals(List.of(), empty.getAliases());
+    }
+
+    @Test
+    @WithMockUser(username = "author1", authorities = {CsafRoles.ROLE_REGISTERED, CsafRoles.ROLE_AUTHOR})
+    public void sortsAndFiltersByCsafVersion() throws Exception {
+        insert("author1", "Draft", """
+                {"document": {"csaf_version": "2.1", "title": "New"}}""", 0);
+        insert("author1", "Draft", """
+                {"document": {"csaf_version": "2.0", "title": "Old"}}""", 0);
+        insert("author1", "Draft", """
+                {"document": {"title": "None"}}""", 0);
+
+        assertEquals(List.of("Old", "New", "None"), titles(page(null, 0, 10, "csafVersion")));
+        assertEquals(List.of("New", "Old", "None"), titles(page(null, 0, 10, "csafVersion,desc")));
+        assertEquals(List.of("New"),
+                titles(page(OperatorExpression.equal("2.1", "csaf", "document", "csaf_version"), 0, 10)));
     }
 
     @Test

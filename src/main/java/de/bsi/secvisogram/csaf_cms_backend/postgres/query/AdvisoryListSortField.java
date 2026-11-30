@@ -19,6 +19,7 @@ public enum AdvisoryListSortField {
     TRACKING_VERSION("trackingVersion", "tracking_version"),
     TRACKING_STATUS("trackingStatus", "tracking_status"),
     CATEGORY("category", "category"),
+    CSAF_VERSION("csafVersion", "csaf_version"),
     TLP("tlp", "tlp"),
     INITIAL_RELEASE_DATE("initialReleaseDate", "initial_release_date"),
     PUBLISHER_NAME("publisherName", "publisher_name"),

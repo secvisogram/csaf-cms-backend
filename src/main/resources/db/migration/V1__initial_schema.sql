@@ -83,6 +83,7 @@ CREATE TABLE advisories
     tracking_version        VARCHAR(255) GENERATED ALWAYS AS (csaf_jsonb #>> '{document,tracking,version}') STORED,
     tracking_status         VARCHAR(20) GENERATED ALWAYS AS (csaf_jsonb #>> '{document,tracking,status}') STORED,
     category                TEXT GENERATED ALWAYS AS (csaf_jsonb #>> '{document,category}') STORED,
+    csaf_version            VARCHAR(10) GENERATED ALWAYS AS (csaf_jsonb #>> '{document,csaf_version}') STORED,
     tlp                     VARCHAR(20) GENERATED ALWAYS AS (csaf_jsonb #>> '{document,distribution,tlp,label}') STORED,
     cves                    TEXT[] NOT NULL GENERATED ALWAYS AS
         (csaf_strings(csaf_jsonb, '$.vulnerabilities[*].cve')) STORED,

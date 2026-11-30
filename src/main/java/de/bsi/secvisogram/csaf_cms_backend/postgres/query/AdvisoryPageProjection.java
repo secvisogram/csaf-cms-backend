@@ -25,5 +25,6 @@ public record AdvisoryPageProjection(
         BigDecimal critical,
         List<String> cves,
         List<String> vulnerabilityIds,
-        List<String> aliases) {
+        List<String> aliases,
+        String csafVersion) {
 }

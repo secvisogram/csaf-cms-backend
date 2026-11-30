@@ -14,6 +14,7 @@ public class AdvisoryInformationPageResponse extends AdvisoryInformationResponse
     private String trackingVersion;
     private String trackingStatus;
     private String category;
+    private String csafVersion;
     private String tlp;
     private String initialReleaseDate;
     private String publisherName;
@@ -55,6 +56,15 @@ public class AdvisoryInformationPageResponse extends AdvisoryInformationResponse
 
     public void setCategory(String category) {
         this.category = category;
+    }
+
+    @Schema(description = "document/csaf_version.", example = "2.0")
+    public String getCsafVersion() {
+        return csafVersion;
+    }
+
+    public void setCsafVersion(String csafVersion) {
+        this.csafVersion = csafVersion;
     }
 
     @Schema(description = "document/distribution/tlp/label.", example = "WHITE")

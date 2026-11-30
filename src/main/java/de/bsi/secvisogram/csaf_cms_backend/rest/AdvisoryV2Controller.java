@@ -73,8 +73,9 @@ public class AdvisoryV2Controller {
             description = """
                     Sort criteria, repeatable: field or field,asc or field,desc. Fields: workflowState, owner,
                     lastUpdated, createdAt, trackingId, title, currentReleaseDate, trackingVersion (text order),
-                    trackingStatus, category, tlp, initialReleaseDate, publisherName, revisionHistoryLength,
-                    cvssV2Score, cvssV3Score, cvssV4Score, critical (the highest CVSS v4 score, else v3, else v2).
+                    trackingStatus, category, csafVersion, tlp, initialReleaseDate, publisherName,
+                    revisionHistoryLength, cvssV2Score, cvssV3Score, cvssV4Score, critical (the highest CVSS v4
+                    score, else v3, else v2).
                     The CVSS fields are the highest base score over all vulnerabilities. Empty values sort last.
                     Blank values are ignored.
                     Default: lastUpdated,desc. Text fields sort by the collation of the database (e.g. under C or
@@ -89,7 +90,8 @@ public class AdvisoryV2Controller {
                             ["csaf","document","tracking","current_release_date"],
                             ["csaf","document","tracking","initial_release_date"],
                             ["csaf","document","tracking","version"], ["csaf","document","tracking","status"],
-                            ["csaf","document","category"], ["csaf","document","distribution","tlp","label"],
+                            ["csaf","document","category"], ["csaf","document","csaf_version"],
+                            ["csaf","document","distribution","tlp","label"],
                             ["csaf","document","publisher","name"],
                             ["csaf","document","tracking","aliases"], ["csaf","vulnerabilities","cve"],
                             ["csaf","vulnerabilities","ids","text"]. Date-times (lastUpdated, createdAt,

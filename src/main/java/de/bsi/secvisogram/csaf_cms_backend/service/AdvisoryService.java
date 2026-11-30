@@ -293,6 +293,7 @@ public class AdvisoryService {
         response.setTlp(projection.tlp());
         response.setInitialReleaseDate(projection.initialReleaseDate());
         response.setPublisherName(projection.publisherName());
+        response.setCsafVersion(projection.csafVersion());
         response.setRevisionHistoryLength(projection.revisionHistoryLength());
         response.setCvssV2Score(projection.cvssV2Score());
         response.setCvssV3Score(projection.cvssV3Score());

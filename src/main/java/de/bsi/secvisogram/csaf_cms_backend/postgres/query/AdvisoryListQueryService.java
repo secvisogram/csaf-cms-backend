@@ -113,7 +113,7 @@ public class AdvisoryListQueryService {
                        count(*) OVER () AS total,
                        tracking_version, tracking_status, category, tlp, initial_release_date, publisher_name,
                        revision_history_length, cvss_v2_score, cvss_v3_score, cvss_v4_score, critical,
-                       cves, vul_ids, aliases
+                       cves, vul_ids, aliases, csaf_version
                   FROM advisories
                  WHERE\s""" + where + "\n ORDER BY " + orderBy(sort)
                 + (size == ALL_ENTRIES ? "" : "\n LIMIT " + size + " OFFSET " + ((long) page * size));
@@ -141,7 +141,7 @@ public class AdvisoryListQueryService {
                 (String) row[10], (String) row[11], (String) row[12], (String) row[13], toIsoInstant(row[14]),
                 (String) row[15], row[16] == null ? null : ((Number) row[16]).intValue(),
                 (BigDecimal) row[17], (BigDecimal) row[18], (BigDecimal) row[19], (BigDecimal) row[20],
-                toStringList(row[21]), toStringList(row[22]), toStringList(row[23]))).toList();
+                toStringList(row[21]), toStringList(row[22]), toStringList(row[23]), (String) row[24])).toList();
         return new AdvisoryListPage(advisories, total);
     }
 

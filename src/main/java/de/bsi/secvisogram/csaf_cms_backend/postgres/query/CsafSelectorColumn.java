@@ -27,6 +27,7 @@ record CsafSelectorColumn(String column, Kind kind) {
             Map.entry("document.tracking.version", new CsafSelectorColumn("tracking_version", Kind.TEXT)),
             Map.entry("document.tracking.status", new CsafSelectorColumn("tracking_status", Kind.TEXT)),
             Map.entry("document.category", new CsafSelectorColumn("category", Kind.TEXT)),
+            Map.entry("document.csaf_version", new CsafSelectorColumn("csaf_version", Kind.TEXT)),
             Map.entry("document.distribution.tlp.label", new CsafSelectorColumn("tlp", Kind.TEXT)),
             Map.entry("document.publisher.name", new CsafSelectorColumn("publisher_name", Kind.TEXT)),
             Map.entry("document.tracking.current_release_date",
