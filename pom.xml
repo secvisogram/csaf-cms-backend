@@ -21,14 +21,14 @@
 		<plugin.version.spotbugs>4.10.5.0</plugin.version.spotbugs>
 		<plugin.version.checkstyle>3.6.0</plugin.version.checkstyle>
 		<plugin.version.jacoco>0.8.16</plugin.version.jacoco>
-		<dependency.version.swagger-annotations>2.2.55</dependency.version.swagger-annotations>
-		<dependency.version.swagger-models>2.2.55</dependency.version.swagger-models>
+		<dependency.version.swagger-annotations>2.2.56</dependency.version.swagger-annotations>
+		<dependency.version.swagger-models>2.2.56</dependency.version.swagger-models>
 		<dependency.version.commons-text>1.15.0</dependency.version.commons-text>
-		<dependency.version.springdoc-openapi>3.2.0</dependency.version.springdoc-openapi>
+		<dependency.version.springdoc-openapi>3.2.1</dependency.version.springdoc-openapi>
 		<dependency.version.semver4j>3.1.0</dependency.version.semver4j>
 		<dependency.version.zjsonpatch>0.6.4</dependency.version.zjsonpatch>
-		<dependency.version.org.graalvm.js>25.4.4.1.1</dependency.version.org.graalvm.js>
-		<dependency.version.org.graalvm.js-scriptengine>25.4.4.1.1</dependency.version.org.graalvm.js-scriptengine>
+		<dependency.version.org.graalvm.js>25.6.5.1</dependency.version.org.graalvm.js>
+		<dependency.version.org.graalvm.js-scriptengine>25.6.5.1</dependency.version.org.graalvm.js-scriptengine>
 		<dependency.version.spotbugs-annotations>4.10.5</dependency.version.spotbugs-annotations>
 	</properties>
 
@@ -36,7 +36,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.2</version>
+		<version>4.2.0</version>
 	</parent>
 
   <profiles>
