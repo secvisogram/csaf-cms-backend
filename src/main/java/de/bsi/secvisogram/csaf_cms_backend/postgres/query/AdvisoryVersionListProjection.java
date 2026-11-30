@@ -5,6 +5,7 @@ package de.bsi.secvisogram.csaf_cms_backend.postgres.query;
  * The complete CSAF JSON document is deliberately not part of this projection.
  */
 public record AdvisoryVersionListProjection(
+        String id,
         String advisoryId,
         String workflowState,
         String owner,

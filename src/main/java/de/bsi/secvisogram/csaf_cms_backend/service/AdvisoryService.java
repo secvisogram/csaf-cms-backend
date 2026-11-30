@@ -317,7 +317,7 @@ public class AdvisoryService {
     private AdvisoryInformationResponse toAdvisoryVersionInformationResponse(
             AdvisoryVersionListProjection projection) {
 
-        AdvisoryInformationResponse response = new AdvisoryInformationResponse(projection.advisoryId());
+        AdvisoryInformationResponse response = new AdvisoryInformationResponse(projection.id());
         response.setWorkflowState(projection.workflowState());
         response.setOwner(projection.owner());
         response.setDocumentTrackingId(projection.documentTrackingId());

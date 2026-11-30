@@ -887,6 +887,45 @@ public class AdvisoryServiceTest {
     }
 
     @Test
+    @WithMockUser(username = "editor1", authorities = {CsafRoles.ROLE_REGISTERED, CsafRoles.ROLE_AUTHOR,
+            CsafRoles.ROLE_EDITOR, CsafRoles.ROLE_REVIEWER, CsafRoles.ROLE_PUBLISHER, CsafRoles.ROLE_AUDITOR})
+    public void versionEntryOfTheListHasItsOwnIdButIsNotAnAdvisory() throws IOException, DatabaseException, CsafException {
+
+        try (final MockedStatic<ValidatorServiceClient> validatorMock = Mockito.mockStatic(ValidatorServiceClient.class)) {
+
+            validatorMock.when(() -> ValidatorServiceClient.isAdvisoryValid(any(), any())).thenReturn(Boolean.TRUE);
+
+            IdAndRevision idRev = advisoryService.addAdvisory(csafToRequest(csafJson));
+            String revision = advisoryService.changeAdvisoryWorkflowState(idRev.getId(), idRev.getRevision(), WorkflowState.Review, null, null);
+            revision = advisoryService.changeAdvisoryWorkflowState(idRev.getId(), revision, WorkflowState.Approved, null, null);
+            revision = advisoryService.changeAdvisoryWorkflowState(idRev.getId(), revision, WorkflowState.RfPublication, null, null);
+            revision = advisoryService.changeAdvisoryWorkflowState(idRev.getId(), revision, WorkflowState.Published, null, null);
+            advisoryService.createNewCsafDocumentVersion(idRev.getId(), revision);
+
+            List<AdvisoryInformationResponse> infos = advisoryService.getAdvisoryInformations(null);
+            assertEquals(2, infos.size(), "the auditor should see the advisory and its version snapshot");
+            AdvisoryInformationResponse versionInfo = infos.stream()
+                    .filter(info -> !idRev.getId().equals(info.getAdvisoryId()))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("the snapshot should have its own id, not the advisory id"));
+            assertEquals(WorkflowState.Published, versionInfo.getWorkflowState());
+
+            String versionId = versionInfo.getAdvisoryId();
+
+            // the snapshot id is not the id of an advisory: not found, instead of opening the current advisory
+            assertThrows(IdNotFoundException.class, () -> advisoryService.getAdvisory(versionId));
+            CsafException export = assertThrows(CsafException.class,
+                    () -> advisoryService.exportAdvisory(versionId, ExportFormat.JSON));
+            assertEquals(HttpStatus.NOT_FOUND, export.getRecommendedHttpState());
+            CsafException comments = assertThrows(CsafException.class, () -> advisoryService.getComments(versionId));
+            assertEquals(CsafExceptionKey.AdvisoryNotFound, comments.getExceptionKey());
+
+            assertEquals(WorkflowState.Draft, advisoryService.getAdvisory(idRev.getId()).getWorkflowState(),
+                    "the advisory itself is the new Draft");
+        }
+    }
+
+    @Test
     @WithMockUser(username = "editor1", authorities = {CsafRoles.ROLE_AUTHOR, CsafRoles.ROLE_EDITOR, CsafRoles.ROLE_REVIEWER, CsafRoles.ROLE_PUBLISHER})
     @SuppressFBWarnings(value = "RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE",
             justification = "Bug in SpotBugs: https://github.com/spotbugs/spotbugs/issues/1338")

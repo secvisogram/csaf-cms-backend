@@ -75,7 +75,7 @@ public class AdvisoryListQueryService {
     public List<AdvisoryVersionListProjection> findAdvisoryVersions(Expression filter) {
         SqlExpressionCompiler compiler = new LenientSqlExpressionCompiler();
         String sql = """
-                SELECT advisory_id, workflow_state, owner,
+                SELECT id, advisory_id, workflow_state, owner,
                        tracking_id,
                        document_title,
                        current_release_date
@@ -89,8 +89,8 @@ public class AdvisoryListQueryService {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = query.getResultList();
         return rows.stream().map(row -> new AdvisoryVersionListProjection(
-                row[0].toString(), (String) row[1], (String) row[2],
-                (String) row[3], (String) row[4], row[5] == null ? null : row[5].toString())).toList();
+                row[0].toString(), row[1].toString(), (String) row[2], (String) row[3],
+                (String) row[4], (String) row[5], row[6] == null ? null : row[6].toString())).toList();
     }
 
     /**
