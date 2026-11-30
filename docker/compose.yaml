@@ -4,7 +4,7 @@
 
 services:
   cms-db:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
     restart: on-failure
     env_file: .env
     environment:
@@ -23,7 +23,7 @@ services:
 
 
   keycloak-db:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
     container_name: keycloak-db
     volumes:
       - keycloak-db-data:/var/lib/postgresql/data
@@ -42,7 +42,7 @@ services:
       retries: 10
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.7.2
+    image: quay.io/keycloak/keycloak:26.8.2-3@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
     env_file: .env
     environment:
       # https://www.keycloak.org/server/all-config
@@ -91,7 +91,7 @@ services:
         exec /opt/keycloak/bin/kc.sh start-dev --verbose --import-realm
 
   oauth2-proxy:
-    image: quay.io/oauth2-proxy/oauth2-proxy:v7.12.0-alpine
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6-alpine@sha256:398b6e2ee5b8c9d61ae8f099236568b9eae9cdc28f5645542bb1e03d57d477ed
     container_name: oauth2-proxy
     env_file: .env
     environment:
@@ -158,7 +158,7 @@ services:
         condition: service_healthy
     
   validator:
-    image: ghcr.io/secvisogram/csaf-validator-service:3.0.2
+    image: ghcr.io/secvisogram/csaf-validator-service:3.0.6@sha256:2a4a76039ab5091c84c30d6983f632f3f1e0ed6727d994edc81e6060852fbcf7
     env_file: .env
     ports:
       - "$CSAF_VALIDATOR_PORT:8082"
@@ -204,7 +204,7 @@ services:
     restart: on-failure
 
   secvisogram:
-    image: ghcr.io/secvisogram/secvisogram:2.6.16
+    image: ghcr.io/secvisogram/secvisogram:2.6.21@sha256:49d7724aa1d164b07f942546089628878669b49fe2e36c9dc61517944d345ef7
     volumes:
       - "./config/secvisogram/appspecific:/usr/share/nginx/html/.well-known/appspecific:ro"
     healthcheck:
@@ -214,7 +214,7 @@ services:
       retries: 10
 
   reverse-proxy:
-    image:  nginx:1.27-alpine
+    image: nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
     restart: on-failure
     ports:
       - "80:80" 
