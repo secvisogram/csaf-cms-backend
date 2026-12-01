@@ -246,6 +246,39 @@ public class AdvisoryServiceTest {
     }
 
     @Test
+    @WithMockUser(username = "author1", authorities = {CsafRoles.ROLE_REGISTERED, CsafRoles.ROLE_AUTHOR})
+    public void lastUpdatedByIsTheUserOfTheLastChange() throws IOException, DatabaseException, CsafException {
+
+        IdAndRevision idRev = this.advisoryService.addAdvisory(csafToRequest(csafJson));
+        assertEquals("author1", advisoryService.getAdvisory(idRev.getId()).getLastUpdatedBy());
+        assertEquals("author1", advisoryService.getAdvisoryInformations(null).get(0).getLastUpdatedBy());
+
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("editor1", null,
+                List.of(new SwitchUserGrantedAuthority(CsafRoles.ROLE_REGISTERED, auth),
+                        new SwitchUserGrantedAuthority(CsafRoles.ROLE_EDITOR, auth))));
+        var readAdvisory = advisoryService.getAdvisory(idRev.getId());
+        ((ObjectNode) readAdvisory.getCsaf().at("/document")).put("title", "UpdatedTitle");
+        CreateAdvisoryRequest request = csafToRequest(readAdvisory.getCsaf().toPrettyString());
+        request.setSummary("UpdateSummary");
+        String revision = advisoryService.updateAdvisory(idRev.getId(), idRev.getRevision(), request);
+
+        AdvisoryResponse updated = advisoryService.getAdvisory(idRev.getId());
+        assertEquals("editor1", updated.getLastUpdatedBy(), "the editor changed the document");
+        assertEquals(advisoryService.getAdvisoryInformations(null).get(0).getLastUpdated(), updated.getLastUpdated(),
+                "the detail has the same lastUpdated as the list");
+        assertEquals("author1", updated.getOwner(), "the owner stays");
+        assertEquals("editor1", advisoryService.getAdvisoryInformations(null).get(0).getLastUpdatedBy());
+
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("editor2", null,
+                List.of(new SwitchUserGrantedAuthority(CsafRoles.ROLE_REGISTERED, auth),
+                        new SwitchUserGrantedAuthority(CsafRoles.ROLE_EDITOR, auth))));
+        advisoryService.changeAdvisoryWorkflowState(idRev.getId(), revision, WorkflowState.Review, null, null);
+        assertEquals("editor2", advisoryService.getAdvisory(idRev.getId()).getLastUpdatedBy(),
+                "a workflow change is a change too");
+    }
+
+    @Test
     @WithMockUser(username = "editor", authorities = {CsafRoles.ROLE_AUTHOR})
     public void addAdvisoryTest_invalidJson() {
         String invalidJson = "no json string";

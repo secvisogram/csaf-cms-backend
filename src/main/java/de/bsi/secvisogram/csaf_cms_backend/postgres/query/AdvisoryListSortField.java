@@ -11,6 +11,7 @@ public enum AdvisoryListSortField {
     WORKFLOW_STATE("workflowState", "workflow_state"),
     OWNER("owner", "owner"),
     LAST_UPDATED("lastUpdated", "updated_at"),
+    LAST_UPDATED_BY("lastUpdatedBy", "updated_by"),
     CREATED_AT("createdAt", "created_at"),
     TRACKING_ID("trackingId", "tracking_id"),
     TITLE("title", "document_title"),
