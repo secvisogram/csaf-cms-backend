@@ -56,8 +56,8 @@ public class AdvisoryListColumnsTest {
 
     /** Inserts the documents as they are: the service would replace tracking id, version, status and dates. */
     private void insert(String csaf) {
-        jdbc.update("INSERT INTO advisories (id, owner, csaf, created_at, updated_at) "
-                + "VALUES (gen_random_uuid(), 'author1', ?, now(), now())", csaf);
+        jdbc.update("INSERT INTO advisories (id, owner, updated_by, csaf, created_at, updated_at) "
+                + "VALUES (gen_random_uuid(), 'author1', 'author1', ?, now(), now())", csaf);
     }
 
     private void seed() {
@@ -236,8 +236,8 @@ public class AdvisoryListColumnsTest {
     @Test
     public void invalidJsonIsRejectedByTheDatabase() {
         assertThrows(DataAccessException.class, () -> jdbc.update("""
-                INSERT INTO advisories (id, owner, csaf, created_at, updated_at)
-                VALUES (gen_random_uuid(), 'x', 'not json', now(), now())"""));
+                INSERT INTO advisories (id, owner, updated_by, csaf, created_at, updated_at)
+                VALUES (gen_random_uuid(), 'x', 'x', 'not json', now(), now())"""));
     }
 
     @Test
@@ -349,8 +349,8 @@ public class AdvisoryListColumnsTest {
     @Test
     @WithMockUser(username = "auditor1", authorities = {CsafRoles.ROLE_REGISTERED, CsafRoles.ROLE_AUDITOR})
     public void versionsHaveOnlyTheV1ColumnsAndFilterTheRestByJsonPath() throws Exception {
-        jdbc.update("INSERT INTO advisories (id, owner, csaf) VALUES ('00000000-0000-0000-0000-000000000001', "
-                + "'author1', ?)", GAMMA);
+        jdbc.update("INSERT INTO advisories (id, owner, updated_by, csaf) "
+                + "VALUES ('00000000-0000-0000-0000-000000000001', 'author1', 'author1', ?)", GAMMA);
         jdbc.update("INSERT INTO advisory_versions (advisory_id, owner, workflow_state, csaf, versioning_type) "
                 + "VALUES ('00000000-0000-0000-0000-000000000001', 'author1', 'Published', ?, 'Semantic')", ALPHA);
 

@@ -140,6 +140,7 @@ public final class EntityConverter {
         if (entity.getUpdatedAt() != null) {
             response.setLastUpdated(entity.getUpdatedAt().toString());
         }
+        response.setLastUpdatedBy(entity.getUpdatedBy());
         JsonNode csafNode = entity.getCsaf();
         if (csafNode != null) {
             JsonNode titleNode = csafNode.at("/document/title");

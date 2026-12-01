@@ -68,10 +68,10 @@ public class AdvisoryListPageTest {
     /** Like {@link #insert(String, String, String, int)}, with created_at {@link #BASE_TIME} minus createdBefore. */
     private UUID insert(String owner, String workflowState, String csaf, int minutesBefore, int createdBefore) {
         UUID id = UUID.randomUUID();
-        jdbc.update("INSERT INTO advisories (id, owner, workflow_state, csaf, created_at, updated_at) "
-                + "VALUES (?, ?, ?, ?, CAST(? AS timestamptz) - make_interval(mins => ?), "
+        jdbc.update("INSERT INTO advisories (id, owner, updated_by, workflow_state, csaf, created_at, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, CAST(? AS timestamptz) - make_interval(mins => ?), "
                 + "CAST(? AS timestamptz) - make_interval(mins => ?))",
-                id, owner, workflowState, csaf, BASE_TIME, createdBefore, BASE_TIME, minutesBefore);
+                id, owner, owner, workflowState, csaf, BASE_TIME, createdBefore, BASE_TIME, minutesBefore);
         return id;
     }
 
@@ -293,6 +293,25 @@ public class AdvisoryListPageTest {
         assertEquals(List.of("E", "D"), titles(page(OperatorExpression.greater(
                 "2025-01-01T11:57:30Z", "lastUpdated"), 0, 10, "lastUpdated,desc")));
         assertEquals("2025-01-01T11:59:00Z", page(null, 0, 1).items().get(0).getLastUpdated());
+    }
+
+    @Test
+    @WithMockUser(username = "editor1", authorities = {CsafRoles.ROLE_REGISTERED, CsafRoles.ROLE_EDITOR})
+    public void returnsFiltersAndSortsByLastUpdatedBy() throws Exception {
+        UUID byReviewer = insert("author1", "Draft", csaf("by reviewer", "ID-1", "draft", null, null), 0);
+        UUID byEditor = insert("author1", "Draft", csaf("by editor", "ID-2", "draft", null, null), 0);
+        insert("author1", "Draft", csaf("by author", "ID-3", "draft", null, null), 0);
+        jdbc.update("UPDATE advisories SET updated_by = 'reviewer1' WHERE id = ?", byReviewer);
+        jdbc.update("UPDATE advisories SET updated_by = 'editor1' WHERE id = ?", byEditor);
+
+        AdvisoryPageResponse sorted = page(null, 0, 10, "lastUpdatedBy");
+        assertEquals(List.of("by author", "by editor", "by reviewer"), titles(sorted));
+        assertEquals(List.of("author1", "editor1", "reviewer1"),
+                sorted.items().stream().map(AdvisoryInformationResponse::getLastUpdatedBy).toList());
+        assertEquals(List.of("by reviewer"),
+                titles(page(OperatorExpression.equal("reviewer1", "lastUpdatedBy"), 0, 10)));
+        assertEquals(List.of("by author", "by reviewer"), titles(page(
+                OperatorExpression.notEqual("editor1", "lastUpdatedBy"), 0, 10, "lastUpdatedBy")));
     }
 
     @Test

@@ -11,8 +11,9 @@ import java.util.Map;
 
 /**
  * The compiler of the paged list of advisories (v2): only columns are accepted, everything else throws
- * {@link UnsupportedFilterException}. CSAF selectors use the given selector columns, {@code lastUpdated} and
- * {@code createdAt} address {@code updated_at} and {@code created_at}, and the named numbers of
+ * {@link UnsupportedFilterException}. CSAF selectors use the given selector columns, {@code lastUpdated},
+ * {@code lastUpdatedBy} and {@code createdAt} address {@code updated_at}, {@code updated_by} and {@code created_at},
+ * and the named numbers of
  * {@link #NUMBER_COLUMNS} take Decimal values.
  */
 final class StrictSqlExpressionCompiler extends SqlExpressionCompiler {
@@ -27,6 +28,10 @@ final class StrictSqlExpressionCompiler extends SqlExpressionCompiler {
             "cvssV4Score", "cvss_v4_score",
             "critical", "critical",
             "revisionHistoryLength", "revision_history_length");
+
+    /** The meta selectors of the paged list only that are text columns ({@code advisory_versions} has none). */
+    private static final Map<String, String> STRICT_META_COLUMNS = Map.of(
+            "lastUpdatedBy", "updated_by");
 
     /** The meta selectors that are timestamp columns. */
     private static final Map<String, String> META_TIMESTAMP_COLUMNS = Map.of(
@@ -54,6 +59,9 @@ final class StrictSqlExpressionCompiler extends SqlExpressionCompiler {
                     + expression.getValueType());
         }
         String metaColumn = META_COLUMNS.get(name);
+        if (metaColumn == null) {
+            metaColumn = STRICT_META_COLUMNS.get(name);
+        }
         if (metaColumn != null) {
             return columnComparison(metaColumn, expression);
         }

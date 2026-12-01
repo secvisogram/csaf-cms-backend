@@ -39,7 +39,8 @@ public class AdvisoryListQueryService {
                        document_title,
                        current_release_date,
                        updated_at,
-                       created_at
+                       created_at,
+                       updated_by
                   FROM advisories
                  WHERE""" + " " + where + "\n" + """
                  ORDER BY id
@@ -55,7 +56,7 @@ public class AdvisoryListQueryService {
         return rows.stream().map(row -> new AdvisoryListProjection(
                 row[0].toString(), (String) row[1], (String) row[2], ((Number) row[3]).longValue(),
                 (String) row[4], (String) row[5], row[6] == null ? null : row[6].toString(),
-                toIsoInstant(row[7]), toIsoInstant(row[8]))).toList();
+                toIsoInstant(row[7]), (String) row[9], toIsoInstant(row[8]))).toList();
     }
 
     private static String toIsoInstant(Object timestamp) {
@@ -113,7 +114,7 @@ public class AdvisoryListQueryService {
                        count(*) OVER () AS total,
                        tracking_version, tracking_status, category, tlp, initial_release_date, publisher_name,
                        revision_history_length, cvss_v2_score, cvss_v3_score, cvss_v4_score, critical,
-                       cves, vul_ids, aliases, csaf_version
+                       cves, vul_ids, aliases, csaf_version, updated_by
                   FROM advisories
                  WHERE\s""" + where + "\n ORDER BY " + orderBy(sort)
                 + (size == ALL_ENTRIES ? "" : "\n LIMIT " + size + " OFFSET " + ((long) page * size));
@@ -137,7 +138,7 @@ public class AdvisoryListQueryService {
                 new AdvisoryListProjection(
                         row[0].toString(), (String) row[1], (String) row[2], ((Number) row[3]).longValue(),
                         (String) row[4], (String) row[5], toIsoInstant(row[6]), toIsoInstant(row[7]),
-                        toIsoInstant(row[8])),
+                        (String) row[25], toIsoInstant(row[8])),
                 (String) row[10], (String) row[11], (String) row[12], (String) row[13], toIsoInstant(row[14]),
                 (String) row[15], row[16] == null ? null : ((Number) row[16]).intValue(),
                 (BigDecimal) row[17], (BigDecimal) row[18], (BigDecimal) row[19], (BigDecimal) row[20],

@@ -25,6 +25,7 @@ public class AdvisoryInformationResponse {
 
     private String currentReleaseDate;
     private String lastUpdated;
+    private String lastUpdatedBy;
     private String createdAt;
 
     public AdvisoryInformationResponse() {
@@ -176,6 +177,20 @@ public class AdvisoryInformationResponse {
 
     public AdvisoryInformationResponse setLastUpdated(String lastUpdated) {
         this.lastUpdated = lastUpdated;
+        return this;
+    }
+
+    @Schema(
+            description = "Who made the change at lastUpdated (the user name, as in the audit trail), set by the "
+                    + "server.",
+            example = "editor1"
+    )
+    public String getLastUpdatedBy() {
+        return lastUpdatedBy;
+    }
+
+    public AdvisoryInformationResponse setLastUpdatedBy(String lastUpdatedBy) {
+        this.lastUpdatedBy = lastUpdatedBy;
         return this;
     }
 

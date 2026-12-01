@@ -13,5 +13,6 @@ public record AdvisoryListProjection(
         String title,
         String currentReleaseDate,
         String lastUpdated,
+        String lastUpdatedBy,
         String createdAt) {
 }
