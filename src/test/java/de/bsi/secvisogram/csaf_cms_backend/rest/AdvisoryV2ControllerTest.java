@@ -11,12 +11,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.bsi.secvisogram.csaf_cms_backend.exception.CsafException;
 import de.bsi.secvisogram.csaf_cms_backend.exception.CsafExceptionKey;
+import de.bsi.secvisogram.csaf_cms_backend.model.CsafVersion;
 import de.bsi.secvisogram.csaf_cms_backend.model.WorkflowState;
+import de.bsi.secvisogram.csaf_cms_backend.model.template.DocumentTemplateDescription;
+import de.bsi.secvisogram.csaf_cms_backend.model.template.DocumentTemplateService;
 import de.bsi.secvisogram.csaf_cms_backend.rest.response.AdvisoryInformationPageResponse;
 import de.bsi.secvisogram.csaf_cms_backend.rest.response.AdvisoryPageResponse;
 import de.bsi.secvisogram.csaf_cms_backend.service.AdvisoryService;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -24,6 +28,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
 
 @WebMvcTest(AdvisoryV2Controller.class)
 public class AdvisoryV2ControllerTest {
@@ -35,6 +40,9 @@ public class AdvisoryV2ControllerTest {
 
     @MockitoBean
     private AdvisoryService advisoryService;
+
+    @MockitoBean
+    private DocumentTemplateService templateService;
 
     @Test
     @WithMockUser
@@ -100,5 +108,58 @@ public class AdvisoryV2ControllerTest {
         mockMvc.perform(get(ROUTE).param("sort", "x"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Invalid sort 'x'"));
+    }
+
+    private static final DocumentTemplateDescription TEMPLATE_20 =
+            new DocumentTemplateDescription("min", "Minimal", "doc-min.json");
+    private static final DocumentTemplateDescription TEMPLATE_21 =
+            new DocumentTemplateDescription("min-21", "Minimal 2.1", "doc-min-21.json", CsafVersion.V2_1);
+
+    @Test
+    @WithMockUser
+    void listAllTemplatesReturnsBothCsafVersions() throws Exception {
+        when(templateService.getAllTemplates(isNull(CsafVersion.class)))
+                .thenReturn(new DocumentTemplateDescription[] {TEMPLATE_20, TEMPLATE_21});
+
+        mockMvc.perform(get(ROUTE + "/templates"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].templateId").value("min"))
+                .andExpect(jsonPath("$[0].csafVersion").value("2.0"))
+                .andExpect(jsonPath("$[1].templateId").value("min-21"))
+                .andExpect(jsonPath("$[1].csafVersion").value("2.1"));
+    }
+
+    @Test
+    @WithMockUser
+    void listAllTemplatesFiltersByCsafVersion() throws Exception {
+        when(templateService.getAllTemplates(CsafVersion.V2_1))
+                .thenReturn(new DocumentTemplateDescription[] {TEMPLATE_21});
+
+        mockMvc.perform(get(ROUTE + "/templates").param("csafVersion", "2.1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].templateId").value("min-21"));
+    }
+
+    @Test
+    @WithMockUser
+    void listAllTemplatesRejectsUnsupportedCsafVersion() throws Exception {
+        mockMvc.perform(get(ROUTE + "/templates").param("csafVersion", "3.0"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser
+    void readTemplateReturnsContentOrNotFound() throws Exception {
+        when(templateService.getTemplate("min-21")).thenReturn(
+                Optional.of(new JsonMapper().readTree("{\"document\":{\"csaf_version\":\"2.1\"}}")));
+        when(templateService.getTemplate("unknown")).thenReturn(Optional.empty());
+
+        mockMvc.perform(get(ROUTE + "/templates/min-21"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.document.csaf_version").value("2.1"));
+        mockMvc.perform(get(ROUTE + "/templates/unknown"))
+                .andExpect(status().isNotFound());
     }
 }

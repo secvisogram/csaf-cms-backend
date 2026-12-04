@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.is;
 
 import tools.jackson.databind.JsonNode;
 import de.bsi.secvisogram.csaf_cms_backend.config.CsafRoles;
+import de.bsi.secvisogram.csaf_cms_backend.model.CsafVersion;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.io.IOException;
 import java.nio.file.NoSuchFileException;
@@ -39,13 +40,31 @@ class DocumentTemplateServiceTest {
     void getAllTemplatesTest() throws IOException {
 
         DocumentTemplateDescription[] allTemplates = this.templateService.getAllTemplates();
-        assertThat(allTemplates.length, equalTo(2));
+        assertThat(allTemplates.length, equalTo(3));
         assertThat(allTemplates[0].getId(), equalTo("T1"));
+        assertThat(allTemplates[0].getCsafVersion(), equalTo(CsafVersion.V2_0));
         assertThat(allTemplates[0].getDescription(), equalTo("Test Template 1"));
         assertThat(allTemplates[0].getFile(), equalTo("template1.json"));
         assertThat(allTemplates[1].getId(), equalTo("T2"));
         assertThat(allTemplates[1].getDescription(), equalTo("Test Template 2"));
         assertThat(allTemplates[1].getFile(), equalTo("template2.json"));
+    }
+
+    @Test
+    @WithMockUser(username = "registered", authorities = {CsafRoles.ROLE_REGISTERED})
+    void getAllTemplatesForCsafVersionTest() throws IOException {
+
+        DocumentTemplateDescription[] csaf20 = this.templateService.getAllTemplates(CsafVersion.V2_0);
+        assertThat(csaf20.length, equalTo(2));
+        assertThat(csaf20[0].getId(), equalTo("T1"));
+        assertThat(csaf20[1].getId(), equalTo("T2"));
+
+        DocumentTemplateDescription[] csaf21 = this.templateService.getAllTemplates(CsafVersion.V2_1);
+        assertThat(csaf21.length, equalTo(1));
+        assertThat(csaf21[0].getId(), equalTo("T21"));
+        assertThat(csaf21[0].getCsafVersion(), equalTo(CsafVersion.V2_1));
+
+        assertThat(this.templateService.getAllTemplates((CsafVersion) null).length, equalTo(3));
     }
 
     @Test
