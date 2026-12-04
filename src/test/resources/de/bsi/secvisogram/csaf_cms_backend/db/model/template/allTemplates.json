@@ -6,5 +6,10 @@
   { "id": "T2",
     "description":"Test Template 2",
     "file":"template2.json"
+  },
+  { "id": "T21",
+    "description":"Test Template CSAF 2.1",
+    "file":"template21.json",
+    "csafVersion":"2.1"
   }
 ]

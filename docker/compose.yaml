@@ -186,8 +186,9 @@ services:
       CSAF_OIDC_JWKS_URL: "http://keycloak:8080/realms/${CSAF_REALM}/protocol/openid-connect/certs"
       CSAF_AUTOPUBLISH_URL: "http://reverse-proxy/cgi-bin/csaf_provider.go/api/upload"
     volumes:
-      # Dev fixture files referenced by CSAF_TEMPLATES_FILE / CSAF_COMPANY_LOGO_PATH; mounted at
-      # the same relative path so the default .env values keep working unmodified.
+      # The application resolves its default template catalog relative to /app.
+      - "../templates:/app/templates:ro"
+      # Retain dev fixtures for optional CSAF_COMPANY_LOGO_PATH configurations.
       - "../src/test/resources:/app/src/test/resources:ro"
     ports:
       - "${CSAF_CMS_BACKEND_PORT}:8081"
