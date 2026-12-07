@@ -15,38 +15,11 @@ import org.junit.jupiter.api.Test;
 class EntityConverterTest {
 
     @Test
-    void toEntityMapsAdvisoryReference() throws IOException, CsafException {
-        UUID advisoryReference = UUID.randomUUID();
-        AdvisoryWrapper wrapper = createAdvisoryWrapper(advisoryReference);
-
-        AdvisoryEntity entity = EntityConverter.toEntity(wrapper, null);
-
-        assertEquals(advisoryReference, entity.getAdvisoryReference());
-    }
-
-    @Test
-    void toWrapperMapsAdvisoryReference() {
-        UUID advisoryId = UUID.randomUUID();
-        UUID advisoryReference = UUID.randomUUID();
-        AdvisoryEntity entity = new AdvisoryEntity();
-        entity.setId(advisoryId);
-        entity.setVersion(1L);
-        entity.setWorkflowState("Draft");
-        entity.setOwner("test-user");
-        entity.setVersioningType("Semantic");
-        entity.setAdvisoryReference(advisoryReference);
-
-        AdvisoryWrapper wrapper = EntityConverter.toWrapper(entity);
-
-        assertEquals(advisoryReference.toString(), wrapper.getAdvisoryReference());
-    }
-
-    @Test
-    void toVersionEntityMapsParentAdvisoryAsReference() throws IOException, CsafException {
+    void toVersionEntityMapsParentAdvisory() throws IOException, CsafException {
         UUID parentAdvisoryId = UUID.randomUUID();
         AdvisoryEntity parentEntity = new AdvisoryEntity();
         parentEntity.setId(parentAdvisoryId);
-        AdvisoryWrapper versionWrapper = createAdvisoryWrapper(parentAdvisoryId);
+        AdvisoryWrapper versionWrapper = createAdvisoryWrapper();
 
         AdvisoryVersionEntity versionEntity = EntityConverter.toVersionEntity(versionWrapper, parentEntity);
 
@@ -54,17 +27,16 @@ class EntityConverterTest {
         assertEquals(parentAdvisoryId, versionEntity.getAdvisory().getId());
     }
 
-    private AdvisoryWrapper createAdvisoryWrapper(UUID advisoryReference) throws IOException, CsafException {
+    private AdvisoryWrapper createAdvisoryWrapper() throws IOException, CsafException {
         String json = """
                 {
                   "type": "Advisory",
                   "workflowState": "Draft",
                   "owner": "test-user",
                   "versioningType": "Semantic",
-                  "advisoryReference": "%s",
                   "csaf": { "document": {} }
                 }
-                """.formatted(advisoryReference);
+                """;
         return AdvisoryWrapper.createFromStream(
                 new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
     }

@@ -84,7 +84,7 @@ public class AdvisoryImportVersionsTest {
             assertEquals(1, snapshots.size(), "the replaced version should be kept as an AdvisoryVersion snapshot");
             assertEquals("1.0.0", trackingVersionOf(snapshots.get(0)),
                     "the snapshot should hold the version that was replaced");
-            assertEquals(firstImport.getId(), snapshots.get(0).get("advisoryReference").asString(),
+            assertEquals(firstImport.getId(), snapshots.get(0).get("advisoryId").asString(),
                     "the snapshot should reference the live advisory");
 
             List<AuditTrailRow> auditTrails = readAllAdvisoryAuditTrailsFromDb();
@@ -305,13 +305,13 @@ public class AdvisoryImportVersionsTest {
         return jdbc.queryForObject("SELECT count(*) FROM advisories", Integer.class);
     }
 
-    /** The replaced versions, each as a node with the {@code advisoryReference} and the {@code csaf} document. */
+    /** The replaced versions, each as a node with the {@code advisoryId} and the {@code csaf} document. */
     private List<JsonNode> readAllAdvisoryVersionsFromDb() {
 
         ObjectMapper mapper = new JsonMapper();
         return jdbc.query("SELECT advisory_id::text AS advisory_id, csaf FROM advisory_versions",
                 (rs, rowNum) -> mapper.createObjectNode()
-                        .put("advisoryReference", rs.getString("advisory_id"))
+                        .put("advisoryId", rs.getString("advisory_id"))
                         .set("csaf", mapper.readTree(rs.getString("csaf"))));
     }
 

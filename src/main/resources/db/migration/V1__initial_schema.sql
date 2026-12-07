@@ -106,7 +106,6 @@ CREATE TABLE advisories
     versioning_type         VARCHAR(10)  NOT NULL DEFAULT 'Semantic',
     last_major_version      VARCHAR(50),
     tmp_tracking_id         VARCHAR(255),
-    advisory_reference      UUID,
     created_at              TIMESTAMPTZ  NOT NULL DEFAULT now(),
     updated_at              TIMESTAMPTZ  NOT NULL DEFAULT now(),
     -- the user of the last write (the user of the newest audit trail entry)

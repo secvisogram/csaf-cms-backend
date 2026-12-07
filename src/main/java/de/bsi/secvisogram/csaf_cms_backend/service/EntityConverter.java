@@ -63,9 +63,6 @@ public final class EntityConverter {
         entity.setVersioningType(wrapper.getVersioningType());
         entity.setLastMajorVersion(wrapper.getLastVersion());
         entity.setTmpTrackingId(wrapper.getTempTrackingIdInFromMeta());
-        String advisoryReference = wrapper.getAdvisoryReference();
-        entity.setAdvisoryReference(
-                advisoryReference != null ? UUID.fromString(advisoryReference) : null);
         if (entity.getCreatedAt() == null) {
             entity.setCreatedAt(Instant.now());
         }

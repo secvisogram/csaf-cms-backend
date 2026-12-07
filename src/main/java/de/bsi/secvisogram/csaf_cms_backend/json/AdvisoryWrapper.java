@@ -100,9 +100,6 @@ public class AdvisoryWrapper {
         if (entity.getTmpTrackingId() != null) {
             node.put("tmpTrackingId", entity.getTmpTrackingId());
         }
-        if (entity.getAdvisoryReference() != null) {
-            node.put("advisoryReference", entity.getAdvisoryReference().toString());
-        }
         if (entity.getCreatedAt() != null) {
             node.put("createdAt", entity.getCreatedAt().toString());
         }
@@ -123,8 +120,7 @@ public class AdvisoryWrapper {
         String jsonStr = objMapper.writeValueAsString(advisoryToClone.advisoryNode);
 
         AdvisoryWrapper newAdvisory = new AdvisoryWrapper(objMapper.readValue(jsonStr, ObjectNode.class))
-                .setType(ObjectType.AdvisoryVersion)
-                .setAdvisoryReference(advisoryToClone.getAdvisoryId());
+                .setType(ObjectType.AdvisoryVersion);
         RemoveIdHelper.removeCommentIds(newAdvisory.getCsaf());
        
         RemoveIdHelper.removeIds(newAdvisory.advisoryNode, "_rev");
@@ -343,28 +339,6 @@ public class AdvisoryWrapper {
 
         this.advisoryNode.put(LegacyDocumentField.TYPE_FIELD.getDbName(), newValue.name());
         return this;
-    }
-
-    /**
-     * set reference form AdvisoryVersion to source advisory in the advisory metadata
-     *
-     * @param advisoryId the id of the referenced advisory
-     * @return this
-     */
-    private AdvisoryWrapper setAdvisoryReference(String advisoryId) {
-
-        this.advisoryNode.put(AdvisoryField.ADVISORY_REFERENCE.getDbName(), advisoryId);
-        return this;
-    }
-
-    /**
-     * Get the reference to the source advisory.
-     *
-     * @return the id of the referenced advisory, or {@code null} if no reference is set
-     */
-    public String getAdvisoryReference() {
-
-        return getTextFor(AdvisoryField.ADVISORY_REFERENCE);
     }
 
     /**

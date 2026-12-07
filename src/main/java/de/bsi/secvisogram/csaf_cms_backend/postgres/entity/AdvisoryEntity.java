@@ -44,9 +44,6 @@ public class AdvisoryEntity {
     @Column(name = "tmp_tracking_id")
     private String tmpTrackingId;
 
-    @Column(name = "advisory_reference")
-    private UUID advisoryReference;
-
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -115,14 +112,6 @@ public class AdvisoryEntity {
 
     public void setTmpTrackingId(String tmpTrackingId) {
         this.tmpTrackingId = tmpTrackingId;
-    }
-
-    public UUID getAdvisoryReference() {
-        return advisoryReference;
-    }
-
-    public void setAdvisoryReference(UUID advisoryReference) {
-        this.advisoryReference = advisoryReference;
     }
 
     public Instant getCreatedAt() {
