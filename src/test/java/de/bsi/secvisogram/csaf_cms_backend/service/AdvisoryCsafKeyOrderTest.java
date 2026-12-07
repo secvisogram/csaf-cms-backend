@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import de.bsi.secvisogram.csaf_cms_backend.PostgreSQLExtension;
 import de.bsi.secvisogram.csaf_cms_backend.config.CsafRoles;
+import de.bsi.secvisogram.csaf_cms_backend.model.WorkflowState;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The key order of a saved document survives the round trip request, database, response. The keys are chosen so that
  * neither the alphabetical order nor the order of a jsonb column (by length, then bytewise) equals the saved order.
+ * Only document/tracking, which the server writes, is saved with its keys sorted alphabetically.
  */
 @SpringBootTest(properties = {
         "csaf.workflow.allowOwnDocumentsApproved=true",
@@ -63,6 +65,43 @@ public class AdvisoryCsafKeyOrderTest {
 
         assertSecondOrder(MAPPER.readTree(jdbc.queryForObject("SELECT csaf FROM advisories", String.class)));
         assertSecondOrder(advisoryService.getAdvisory(created.getId()).getCsaf());
+    }
+
+    @Test
+    @WithMockUser(username = "author1", authorities = {CsafRoles.ROLE_REGISTERED, CsafRoles.ROLE_AUTHOR})
+    public void trackingWrittenByTheServerIsSavedSortedAlphabetically() throws Exception {
+        // like a new document from the editor: of tracking only the generator, the server adds the rest
+        IdAndRevision created = advisoryService.addAdvisory(csafToRequest("""
+                {"document": {"title": "t", "category": "c", "lang": "en",
+                  "tracking": {"generator": {"engine": {"version": "1", "name": "Secvisogram"}}}}}"""));
+        assertTrackingSorted();
+
+        advisoryService.changeAdvisoryWorkflowState(created.getId(), created.getRevision(),
+                WorkflowState.Review, null, null);
+        assertTrackingSorted();
+        assertEquals(List.of("title", "category", "lang"),
+                names(storedCsaf().get("document"), Set.of("title", "category", "lang")),
+                "outside tracking the saved order stays");
+
+        JsonNode returned = advisoryService.getAdvisory(created.getId()).getCsaf();
+        assertEquals(keys(storedCsaf().at("/document/tracking")), keys(returned.at("/document/tracking")));
+    }
+
+    private JsonNode storedCsaf() {
+        return MAPPER.readTree(jdbc.queryForObject("SELECT csaf FROM advisories", String.class));
+    }
+
+    private void assertTrackingSorted() {
+        JsonNode tracking = storedCsaf().at("/document/tracking");
+        assertEquals(List.of("current_release_date", "generator", "id", "revision_history", "status", "version"),
+                keys(tracking));
+        assertEquals(List.of("name", "version"), keys(tracking.at("/generator/engine")));
+        tracking.get("revision_history").forEach(entry ->
+                assertEquals(keys(entry).stream().sorted().toList(), keys(entry)));
+    }
+
+    private static List<String> keys(JsonNode node) {
+        return node.properties().stream().map(Map.Entry::getKey).toList();
     }
 
     private static void assertFirstOrder(JsonNode csaf) {

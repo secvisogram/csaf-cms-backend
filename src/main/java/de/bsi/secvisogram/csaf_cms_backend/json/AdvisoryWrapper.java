@@ -31,6 +31,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -795,6 +796,37 @@ public class AdvisoryWrapper {
         ObjectNode trackingNode = getOrCreateTrackingNode();
         trackingNode.put("current_release_date", newDate);
         return this;
+    }
+
+    /**
+     * Sort the keys of document/tracking and of the objects in it alphabetically. The order of arrays (revision history,
+     * aliases) stays. Does nothing if there is no tracking object.
+     *
+     * @return this
+     */
+    public AdvisoryWrapper sortDocumentTrackingKeys() {
+
+        JsonNode csaf = getCsaf();
+        if (csaf != null && csaf.at("/document/tracking") instanceof ObjectNode trackingNode) {
+            sortKeysRecursively(trackingNode);
+        }
+        return this;
+    }
+
+    private static void sortKeysRecursively(JsonNode node) {
+
+        if (node instanceof ObjectNode objectNode) {
+            List<Map.Entry<String, JsonNode>> entries = objectNode.properties().stream()
+                    .sorted(Map.Entry.comparingByKey())
+                    .toList();
+            objectNode.removeAll();
+            entries.forEach(entry -> {
+                sortKeysRecursively(entry.getValue());
+                objectNode.set(entry.getKey(), entry.getValue());
+            });
+        } else if (node instanceof ArrayNode arrayNode) {
+            arrayNode.forEach(AdvisoryWrapper::sortKeysRecursively);
+        }
     }
 
     private ArrayNode getOrCreateHistoryNode() {

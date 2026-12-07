@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -726,4 +727,55 @@ public class AdvisoryWrapperTest {
         assertEquals("tempExamle-TEMP-0000123", advisory.getTempTrackingIdInFromMeta());
     }
 
+    @Test
+    public void sortDocumentTrackingKeysSortsTrackingOnly() throws IOException, CsafException {
+        String advisoryJson = """
+                {"owner": "John", "type": "Advisory", "workflowState": "Draft",
+                 "csaf": {
+                   "vulnerabilities": [{"title": "v", "cve": "CVE-2024-0001"}],
+                   "document": {
+                     "title": "t", "category": "c",
+                     "tracking": {
+                       "generator": {"engine": {"version": "1", "name": "n"}, "date": "2024-01-01T00:00:00Z"},
+                       "version": "0.0.1", "status": "draft",
+                       "revision_history": [
+                         {"summary": "second", "number": "0.0.1", "date": "2024-01-02T00:00:00Z"},
+                         {"summary": "first", "number": "0.0.0", "date": "2024-01-01T00:00:00Z"}],
+                       "current_release_date": "2024-01-02T00:00:00Z",
+                       "id": "TEMP-1",
+                       "aliases": ["b", "a"]}}}}""";
+        AdvisoryWrapper advisory = AdvisoryWrapper.createFromStream(
+                new ByteArrayInputStream(advisoryJson.getBytes(StandardCharsets.UTF_8)));
+
+        JsonNode csaf = advisory.sortDocumentTrackingKeys().getCsaf();
+
+        JsonNode tracking = csaf.at("/document/tracking");
+        assertEquals(List.of("aliases", "current_release_date", "generator", "id", "revision_history", "status",
+                "version"), keys(tracking));
+        assertEquals(List.of("date", "engine"), keys(tracking.get("generator")));
+        assertEquals(List.of("name", "version"), keys(tracking.at("/generator/engine")));
+        assertEquals(List.of("date", "number", "summary"), keys(tracking.at("/revision_history/0")));
+        assertEquals("second", tracking.at("/revision_history/0/summary").asString(), "array order stays");
+        assertEquals("b", tracking.at("/aliases/0").asString(), "array order stays");
+        assertEquals("TEMP-1", tracking.get("id").asString());
+        // outside tracking nothing moves
+        assertEquals(List.of("vulnerabilities", "document"), keys(csaf));
+        assertEquals(List.of("title", "category", "tracking"), keys(csaf.get("document")));
+        assertEquals(List.of("title", "cve"), keys(csaf.at("/vulnerabilities/0")));
+    }
+
+    @Test
+    public void sortDocumentTrackingKeysWithoutTrackingChangesNothing() throws IOException, CsafException {
+        String advisoryJson = """
+                {"owner": "John", "type": "Advisory", "workflowState": "Draft",
+                 "csaf": {"document": {"title": "t", "category": "c"}}}""";
+        AdvisoryWrapper advisory = AdvisoryWrapper.createFromStream(
+                new ByteArrayInputStream(advisoryJson.getBytes(StandardCharsets.UTF_8)));
+
+        assertEquals(List.of("title", "category"), keys(advisory.sortDocumentTrackingKeys().getCsaf().get("document")));
+    }
+
+    private static List<String> keys(JsonNode node) {
+        return node.properties().stream().map(java.util.Map.Entry::getKey).toList();
+    }
 }
