@@ -170,7 +170,7 @@ services:
       retries: 10
 
   backend-cms:
-    image: ghcr.io/secvisogram/csaf-cms-backend:2.0.0-RC1
+    image: ghcr.io/secvisogram/csaf-cms-backend:2.0.0
     env_file: ../.env
     environment:
       # Internal service names, only reachable from inside this container. The values in ../.env
