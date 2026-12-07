@@ -2,5 +2,14 @@
 .git
 .github
 .gitignore
-docker/data
+docker
 target
+
+# Not needed for the build; excluding them avoids needless layer cache invalidation.
+.vscode
+.settings
+.classpath
+docs
+documents
+# Host-installed node_modules (e.g. Windows binaries) must not leak into the Linux build.
+scripts/node_modules

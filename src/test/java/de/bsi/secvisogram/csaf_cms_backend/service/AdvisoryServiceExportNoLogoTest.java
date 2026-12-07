@@ -7,6 +7,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.junit.jupiter.api.Assertions;
@@ -27,7 +28,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 /**
  * Test for the Advisory service. The required PostgreSQL container is started in the PostgreSQLExtension.
  */
-@SpringBootTest(properties = "csaf.document.templates.companyLogoPath=")
+@SpringBootTest
 @ExtendWith(PostgreSQLExtension.class)
 @DirtiesContext
 @SpringJUnitConfig
@@ -73,6 +74,8 @@ public class AdvisoryServiceExportNoLogoTest {
         Assertions.assertNotNull(pdfExport);
         Path htmlExport = advisoryService.exportAdvisory(idRev.getId(), ExportFormat.HTML);
         Assertions.assertNotNull(htmlExport);
+        Assertions.assertTrue(Files.readString(htmlExport).contains("<h1>"));
+        Assertions.assertFalse(Files.readString(htmlExport).contains("<img class=\"logo\""));
         Path mdExport = advisoryService.exportAdvisory(idRev.getId(), ExportFormat.Markdown);
         Assertions.assertNotNull(mdExport);
     }
