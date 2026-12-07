@@ -64,11 +64,13 @@ public class PostgresRepositoryService {
     /**
      * Persist a new advisory or update an existing one.
      *
-     * @param entity the advisory entity to save
+     * @param entity   the advisory entity to save
+     * @param userName the user who makes this change; stored with the time as the last change
      * @return the saved entity (with generated ID if new), with an up-to-date {@code version}
      */
-    public AdvisoryEntity saveAdvisory(AdvisoryEntity entity) {
+    public AdvisoryEntity saveAdvisory(AdvisoryEntity entity, String userName) {
         entity.setUpdatedAt(Instant.now());
+        entity.setUpdatedBy(userName);
         return advisoryRepository.saveAndFlush(entity);
     }
 

@@ -54,6 +54,10 @@ public class AdvisoryEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    // User of the last write of this advisory, set by PostgresRepositoryService.saveAdvisory.
+    @Column(name = "updated_by", nullable = false)
+    private String updatedBy;
+
     @Version
     private Long version;
 
@@ -135,6 +139,14 @@ public class AdvisoryEntity {
 
     public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getUpdatedBy() {
+        return updatedBy;
+    }
+
+    public void setUpdatedBy(String updatedBy) {
+        this.updatedBy = updatedBy;
     }
 
     public Long getVersion() {

@@ -72,7 +72,7 @@ public class AdvisoryV2Controller {
             array = @ArraySchema(schema = @Schema(type = "string", example = "title,asc")),
             description = """
                     Sort criteria, repeatable: field or field,asc or field,desc. Fields: workflowState, owner,
-                    lastUpdated, createdAt, trackingId, title, currentReleaseDate, trackingVersion (text order),
+                    lastUpdated, lastUpdatedBy, createdAt, trackingId, title, currentReleaseDate, trackingVersion (text order),
                     trackingStatus, category, csafVersion, tlp, initialReleaseDate, publisherName,
                     revisionHistoryLength, cvssV2Score, cvssV3Score, cvssV4Score, critical (the highest CVSS v4
                     score, else v3, else v2).
@@ -86,7 +86,7 @@ public class AdvisoryV2Controller {
                     description = """
                             The filter expression in JSON format, as for GET /api/v1/advisories, but only on these
                             selectors with valueType 'Text': ["owner"], ["workflowState"], ["lastUpdated"],
-                            ["createdAt"], ["csaf","document","tracking","id"], ["csaf","document","title"],
+                            ["lastUpdatedBy"], ["createdAt"], ["csaf","document","tracking","id"], ["csaf","document","title"],
                             ["csaf","document","tracking","current_release_date"],
                             ["csaf","document","tracking","initial_release_date"],
                             ["csaf","document","tracking","version"], ["csaf","document","tracking","status"],

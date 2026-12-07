@@ -109,6 +109,8 @@ CREATE TABLE advisories
     advisory_reference      UUID,
     created_at              TIMESTAMPTZ  NOT NULL DEFAULT now(),
     updated_at              TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    -- the user of the last write (the user of the newest audit trail entry)
+    updated_by              VARCHAR(255) NOT NULL,
     version                 BIGINT       NOT NULL DEFAULT 0
 );
 
