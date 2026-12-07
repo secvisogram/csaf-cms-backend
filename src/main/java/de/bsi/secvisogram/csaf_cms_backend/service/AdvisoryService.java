@@ -635,7 +635,6 @@ public class AdvisoryService {
 
             if (canViewAdvisory(advisory, getAuthentication())) {
                 Authentication credentials = getAuthentication();
-                boolean isVersion = advisory.getType() == ObjectType.AdvisoryVersion;
 
                 AdvisoryResponse response = new AdvisoryResponse(advisoryId, advisory.getWorkflowState(),
                         advisory.getCsaf());
@@ -645,12 +644,10 @@ public class AdvisoryService {
                 response.setOwner(advisory.getOwner());
                 response.setLastUpdated(entity.getUpdatedAt() == null ? null : entity.getUpdatedAt().toString());
                 response.setLastUpdatedBy(entity.getUpdatedBy());
-                response.setDeletable(!isVersion && canDeleteAdvisory(response, credentials));
-                response.setChangeable(!isVersion && canChangeAdvisory(response, credentials));
-                response.setCanCreateVersion(!isVersion && canCreateNewVersion(response, credentials));
-                List<WorkflowState> allowedStateChanges =
-                        (!isVersion) ? getAllowedStates(response, credentials) : emptyList();
-                response.setAllowedStateChanges(allowedStateChanges);
+                response.setDeletable(canDeleteAdvisory(response, credentials));
+                response.setChangeable(canChangeAdvisory(response, credentials));
+                response.setCanCreateVersion(canCreateNewVersion(response, credentials));
+                response.setAllowedStateChanges(getAllowedStates(response, credentials));
                 response.setRevision(advisory.getRevision());
                 return response;
             } else {
