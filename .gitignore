@@ -17,4 +17,5 @@ out/
 /target/
 docker/data/
 sbom/
+/scripts/node_modules/
 /test/jmeter/results/
