@@ -91,6 +91,35 @@ public class AdvisoryWrapperTest {
 
     @Test
     @SuppressFBWarnings(value = "CE_CLASS_ENVY", justification = "Only for Test")
+    public void createVersionFromTest() throws IOException, CsafException {
+
+        var advisoryId = "id-aaa-bbb";
+        var advisoryDbString = """
+                {   "type": "Advisory",
+                    "workflowState": "Published",
+                    "owner": "Musterfrau",
+                    "csaf": { "document": {
+                                "category": "CSAF_BASE"
+                              }
+                            },
+                    "_rev": "rev-aa-12",
+                    "_id": "%s"}""".formatted(advisoryId);
+
+        var advisoryToClone = AdvisoryWrapper.createFromStream(
+                new ByteArrayInputStream(advisoryDbString.getBytes(StandardCharsets.UTF_8)));
+
+        AdvisoryWrapper newAdvisory = AdvisoryWrapper.createVersionFrom(advisoryToClone);
+
+
+        assertThat(ObjectType.AdvisoryVersion, equalTo(newAdvisory.getType()));
+        assertThat(newAdvisory.getWorkflowState(),  equalTo(WorkflowState.Published));
+        assertThat(newAdvisory.getOwner(), equalTo("Musterfrau"));
+        assertThat(newAdvisory.getRevision(), nullValue());
+        assertThat(newAdvisory.getAdvisoryId(), nullValue());
+        assertThat(newAdvisory.at("/csaf/document/category").asString(), equalTo("CSAF_BASE"));
+   }
+    @Test
+    @SuppressFBWarnings(value = "CE_CLASS_ENVY", justification = "Only for Test")
     public void createFromStreamTest_noType() {
 
         var revision = "rev-aa-12";

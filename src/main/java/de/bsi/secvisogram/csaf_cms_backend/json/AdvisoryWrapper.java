@@ -1,8 +1,7 @@
 package de.bsi.secvisogram.csaf_cms_backend.json;
 
+import static de.bsi.secvisogram.csaf_cms_backend.json.LegacyDocumentField.*;
 import static de.bsi.secvisogram.csaf_cms_backend.json.field.AdvisoryField.CSAF;
-import static de.bsi.secvisogram.csaf_cms_backend.json.LegacyDocumentField.ID_FIELD;
-import static de.bsi.secvisogram.csaf_cms_backend.json.LegacyDocumentField.REVISION_FIELD;
 import static de.bsi.secvisogram.csaf_cms_backend.exception.CsafExceptionKey.InvalidObjectType;
 import static java.time.LocalDateTime.from;
 import static java.time.format.DateTimeFormatter.ISO_DATE_TIME;
@@ -85,9 +84,9 @@ public class AdvisoryWrapper {
 
         ObjectMapper mapper = new JsonMapper();
         ObjectNode node = mapper.createObjectNode();
-        node.put("_id", entity.getId().toString());
-        node.put("_rev", String.valueOf(entity.getVersion()));
-        node.put("type", "Advisory");
+        node.put(ID_FIELD.getDbName(), entity.getId().toString());
+        node.put(REVISION_FIELD.getDbName(), String.valueOf(entity.getVersion()));
+        node.put(TYPE_FIELD.getDbName(), "Advisory");
         node.put("workflowState", entity.getWorkflowState());
         node.put("owner", entity.getOwner());
         if (entity.getCsaf() != null) {
@@ -123,8 +122,8 @@ public class AdvisoryWrapper {
                 .setType(ObjectType.AdvisoryVersion);
         RemoveIdHelper.removeCommentIds(newAdvisory.getCsaf());
        
-        RemoveIdHelper.removeIds(newAdvisory.advisoryNode, "_rev");
-        
+        RemoveIdHelper.removeIds(newAdvisory.advisoryNode, REVISION_FIELD.getDbName());
+        RemoveIdHelper.removeIds(newAdvisory.advisoryNode, ID_FIELD.getDbName());
         return newAdvisory;
     }
 
