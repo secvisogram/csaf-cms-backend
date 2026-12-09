@@ -111,7 +111,7 @@ public class AdvisoryWrapperTest {
         AdvisoryWrapper newAdvisory = AdvisoryWrapper.createVersionFrom(advisoryToClone);
 
 
-        assertThat(ObjectType.AdvisoryVersion, equalTo(newAdvisory.getType()));
+        assertThat(newAdvisory.getType(), equalTo(ObjectType.AdvisoryVersion));
         assertThat(newAdvisory.getWorkflowState(),  equalTo(WorkflowState.Published));
         assertThat(newAdvisory.getOwner(), equalTo("Musterfrau"));
         assertThat(newAdvisory.getRevision(), nullValue());
