@@ -45,9 +45,6 @@ public final class EntityConverter {
      * preserved; only mutable fields are overwritten. When {@code existing} is null
      * a new entity is created. The entity ID is set only when the wrapper carries one.</p>
      *
-     * <p>The keys of document/tracking are sorted alphabetically (see
-     * {@link AdvisoryWrapper#sortDocumentTrackingKeys()}), so every saved document has them in order.</p>
-     *
      * @param wrapper  the advisory wrapper to read from
      * @param existing the entity to update, or {@code null} to create a new one
      * @return the populated entity (never null)
@@ -61,7 +58,7 @@ public final class EntityConverter {
         entity.setWorkflowState(wrapper.getWorkflowStateString());
         entity.setOwner(wrapper.getOwner());
         if (wrapper.getCsaf() != null) {
-            entity.setCsaf(wrapper.sortDocumentTrackingKeys().getCsaf());
+            entity.setCsaf(wrapper.getCsaf());
         }
         entity.setVersioningType(wrapper.getVersioningType());
         entity.setLastMajorVersion(wrapper.getLastVersion());
@@ -89,7 +86,7 @@ public final class EntityConverter {
         entity.setWorkflowState(versionWrapper.getWorkflowStateString());
         entity.setOwner(versionWrapper.getOwner());
         if (versionWrapper.getCsaf() != null) {
-            entity.setCsaf(versionWrapper.sortDocumentTrackingKeys().getCsaf());
+            entity.setCsaf(versionWrapper.getCsaf());
         }
         entity.setVersioningType(versionWrapper.getVersioningType());
         entity.setLastMajorVersion(versionWrapper.getLastVersion());

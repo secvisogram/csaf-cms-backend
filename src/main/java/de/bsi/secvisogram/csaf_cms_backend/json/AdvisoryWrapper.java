@@ -608,8 +608,7 @@ public class AdvisoryWrapper {
      */
     public AdvisoryWrapper setDocumentTrackingVersion(String newVersion) {
 
-        ObjectNode trackingNode = getOrCreateTrackingNode();
-        trackingNode.put("version", newVersion);
+        putIntoTracking("version", newVersion);
         return this;
     }
 
@@ -622,8 +621,7 @@ public class AdvisoryWrapper {
      */
     public AdvisoryWrapper setDocumentTrackingId(String newId) {
 
-        ObjectNode trackingNode = getOrCreateTrackingNode();
-        trackingNode.put("id", newId);
+        putIntoTracking("id", newId);
         return this;
     }
 
@@ -641,8 +639,7 @@ public class AdvisoryWrapper {
 
     private AdvisoryWrapper setDocumentTrackingStatus(String newState) {
 
-        ObjectNode trackingNode = getOrCreateTrackingNode();
-        trackingNode.put("status", newState);
+        putIntoTracking("status", newState);
         return this;
     }
 
@@ -657,6 +654,7 @@ public class AdvisoryWrapper {
                 getOrCreateTrackingNode(), List.of("generator", "engine")
         );
         engineNode.put("name", engineName);
+        sortKeys(engineNode);
         return this;
     }
 
@@ -671,6 +669,7 @@ public class AdvisoryWrapper {
                 getOrCreateTrackingNode(), List.of("generator", "engine")
         );
         engineNode.put("version", engineVersion);
+        sortKeys(engineNode);
         return this;
     }
 
@@ -683,6 +682,9 @@ public class AdvisoryWrapper {
         if (nextNode == null) {
             nextNode = jacksonMapper.createObjectNode();
             node.set(ptr.get(0), nextNode);
+            if (node != this.advisoryNode) {
+                sortKeys(node);
+            }
         }
         return getOrCreateObjectNode(nextNode, ptr.subList(1, ptr.size()));
     }
@@ -700,6 +702,7 @@ public class AdvisoryWrapper {
         }
         entry.put("number", this.getDocumentTrackingVersion());
         entry.put("summary", summary);
+        sortKeys(entry);
         return this;
     }
 
@@ -715,6 +718,7 @@ public class AdvisoryWrapper {
         lastHistoryNode.put("number", this.getDocumentTrackingVersion());
         lastHistoryNode.put("summary", summary);
         lastHistoryNode.put("date", timestamp);
+        sortKeys(lastHistoryNode);
         return this;
     }
 
@@ -727,6 +731,7 @@ public class AdvisoryWrapper {
         ObjectNode lastHistoryNode = getLastHistoryElementByDate();
         lastHistoryNode.put("number", newNumber);
         lastHistoryNode.put("date", newDate);
+        sortKeys(lastHistoryNode);
         return this;
     }
 
@@ -774,7 +779,9 @@ public class AdvisoryWrapper {
                 }
             });
         }
-        getOrCreateTrackingNode().set("revision_history", newHistoryNode);
+        ObjectNode trackingNode = getOrCreateTrackingNode();
+        trackingNode.set("revision_history", newHistoryNode);
+        sortKeys(trackingNode);
     }
 
     /**
@@ -793,40 +800,35 @@ public class AdvisoryWrapper {
                     CsafExceptionKey.InvalidDateTimeFormat, HttpStatus.BAD_REQUEST);
         }
 
-        ObjectNode trackingNode = getOrCreateTrackingNode();
-        trackingNode.put("current_release_date", newDate);
+        putIntoTracking("current_release_date", newDate);
         return this;
     }
 
     /**
-     * Sort the keys of document/tracking and of the objects in it alphabetically. The order of arrays (revision history,
-     * aliases) stays. Does nothing if there is no tracking object.
+     * Sort the keys of the given object alphabetically. Only this object is sorted, not the objects in it, and the
+     * order of arrays stays. Used after the backend has inserted a value into the object, so that the keys are in
+     * order whatever order the client sent them in. Nodes the backend does not insert into keep the client's order.
      *
-     * @return this
+     * @param node the object whose keys are sorted
      */
-    public AdvisoryWrapper sortDocumentTrackingKeys() {
+    private static void sortKeys(ObjectNode node) {
 
-        JsonNode csaf = getCsaf();
-        if (csaf != null && csaf.at("/document/tracking") instanceof ObjectNode trackingNode) {
-            sortKeysRecursively(trackingNode);
-        }
-        return this;
+        List<Map.Entry<String, JsonNode>> entries = node.properties().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .toList();
+        node.removeAll();
+        entries.forEach(entry -> node.set(entry.getKey(), entry.getValue()));
     }
 
-    private static void sortKeysRecursively(JsonNode node) {
+    /**
+     * Put a text value into the document tracking node and sort the keys of the node.
+     * Create nodes when they not exist.
+     */
+    private void putIntoTracking(String key, String value) {
 
-        if (node instanceof ObjectNode objectNode) {
-            List<Map.Entry<String, JsonNode>> entries = objectNode.properties().stream()
-                    .sorted(Map.Entry.comparingByKey())
-                    .toList();
-            objectNode.removeAll();
-            entries.forEach(entry -> {
-                sortKeysRecursively(entry.getValue());
-                objectNode.set(entry.getKey(), entry.getValue());
-            });
-        } else if (node instanceof ArrayNode arrayNode) {
-            arrayNode.forEach(AdvisoryWrapper::sortKeysRecursively);
-        }
+        ObjectNode trackingNode = getOrCreateTrackingNode();
+        trackingNode.put(key, value);
+        sortKeys(trackingNode);
     }
 
     private ArrayNode getOrCreateHistoryNode() {
@@ -838,6 +840,7 @@ public class AdvisoryWrapper {
             final ObjectMapper jacksonMapper = new JsonMapper();
             historyNode = jacksonMapper.createArrayNode();
             trackingNode.set(revHistory, historyNode);
+            sortKeys(trackingNode);
         }
         return historyNode;
     }
@@ -864,8 +867,7 @@ public class AdvisoryWrapper {
                     CsafExceptionKey.InvalidDateTimeFormat, HttpStatus.BAD_REQUEST);
         }
 
-        ObjectNode trackingNode = getOrCreateTrackingNode();
-        trackingNode.put("initial_release_date", newDate);
+        putIntoTracking("initial_release_date", newDate);
         return this;
     }
 
@@ -985,6 +987,7 @@ public class AdvisoryWrapper {
             final ObjectMapper jacksonMapper = new JsonMapper();
             referencesNode = jacksonMapper.createArrayNode();
             documentNode.set("references", referencesNode);
+            sortKeys(documentNode);
         }
 
         // either update existing ref node
@@ -995,6 +998,7 @@ public class AdvisoryWrapper {
                     && !categoryNode.isMissingNode() && "self".equals(categoryNode.asString())
                     && !summaryNode.isMissingNode() && summary.equals(summaryNode.asString())) {
                 ((ObjectNode) existingEntry).put("url", url);
+                sortKeys((ObjectNode) existingEntry);
                 return this;
             }
         }
@@ -1004,6 +1008,7 @@ public class AdvisoryWrapper {
         entry.put("category", "self");
         entry.put("summary", summary);
         entry.put("url", url);
+        sortKeys(entry);
         return this;
     }
 
