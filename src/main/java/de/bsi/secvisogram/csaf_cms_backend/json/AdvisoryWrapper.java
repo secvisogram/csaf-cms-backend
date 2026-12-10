@@ -1,8 +1,7 @@
 package de.bsi.secvisogram.csaf_cms_backend.json;
 
-import static de.bsi.secvisogram.csaf_cms_backend.couchdb.AdvisoryField.CSAF;
-import static de.bsi.secvisogram.csaf_cms_backend.couchdb.CouchDbField.ID_FIELD;
-import static de.bsi.secvisogram.csaf_cms_backend.couchdb.CouchDbField.REVISION_FIELD;
+import static de.bsi.secvisogram.csaf_cms_backend.json.LegacyDocumentField.*;
+import static de.bsi.secvisogram.csaf_cms_backend.json.field.AdvisoryField.CSAF;
 import static de.bsi.secvisogram.csaf_cms_backend.exception.CsafExceptionKey.InvalidObjectType;
 import static java.time.LocalDateTime.from;
 import static java.time.format.DateTimeFormatter.ISO_DATE_TIME;
@@ -11,13 +10,16 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import com.flipkart.zjsonpatch.Jackson3JsonDiff;
 import com.flipkart.zjsonpatch.Jackson3JsonPatch;
 import com.vdurmont.semver4j.Semver;
-import de.bsi.secvisogram.csaf_cms_backend.couchdb.*;
+import de.bsi.secvisogram.csaf_cms_backend.json.field.AdvisoryField;
+import de.bsi.secvisogram.csaf_cms_backend.json.field.AdvisorySearchField;
+import de.bsi.secvisogram.csaf_cms_backend.json.field.AuditTrailField;
+import de.bsi.secvisogram.csaf_cms_backend.json.field.DbField;
 import de.bsi.secvisogram.csaf_cms_backend.exception.CsafException;
 import de.bsi.secvisogram.csaf_cms_backend.exception.CsafExceptionKey;
 import de.bsi.secvisogram.csaf_cms_backend.model.DocumentTrackingStatus;
 import de.bsi.secvisogram.csaf_cms_backend.model.WorkflowState;
+import de.bsi.secvisogram.csaf_cms_backend.postgres.entity.AdvisoryEntity;
 import de.bsi.secvisogram.csaf_cms_backend.rest.request.CreateAdvisoryRequest;
-import de.bsi.secvisogram.csaf_cms_backend.rest.response.AdvisoryInformationResponse;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -29,7 +31,6 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.BiConsumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -40,7 +41,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Wrapper around JsonNode to read and write advisory objects from/to the CouchDB
+ * Wrapper around JsonNode to read and write advisory objects.
  */
 public class AdvisoryWrapper {
 
@@ -59,7 +60,7 @@ public class AdvisoryWrapper {
      * @return the wrapper
      * @throws IOException error in processing the input stream
      */
-    public static AdvisoryWrapper createFromCouchDb(InputStream advisoryStream) throws IOException, CsafException {
+    public static AdvisoryWrapper createFromStream(InputStream advisoryStream) throws IOException, CsafException {
 
         final ObjectMapper jacksonMapper = new JsonMapper();
         AdvisoryWrapper advisoryFromDb = new AdvisoryWrapper(jacksonMapper.readValue(advisoryStream, ObjectNode.class));
@@ -68,6 +69,42 @@ public class AdvisoryWrapper {
         }
 
         return advisoryFromDb;
+    }
+
+    /**
+     * Create an advisory wrapper from its persisted entity representation.
+     *
+     * <p>The resulting wrapper has the same structure as an advisory loaded from
+     * the legacy database, including synthetic {@code _id} and {@code _rev}
+     * fields derived from the entity identity and optimistic-lock version.</p>
+     *
+     * @param entity the persisted advisory entity
+     * @return an advisory wrapper backed by the entity data
+     */
+    public static AdvisoryWrapper createFromEntity(AdvisoryEntity entity) {
+
+        ObjectMapper mapper = new JsonMapper();
+        ObjectNode node = mapper.createObjectNode();
+        node.put(ID_FIELD.getDbName(), entity.getId().toString());
+        node.put(REVISION_FIELD.getDbName(), String.valueOf(entity.getVersion()));
+        node.put(TYPE_FIELD.getDbName(), "Advisory");
+        node.put("workflowState", entity.getWorkflowState());
+        node.put("owner", entity.getOwner());
+        if (entity.getCsaf() != null) {
+            node.set("csaf", entity.getCsaf());
+        }
+        node.put("versioningType", entity.getVersioningType());
+        if (entity.getLastMajorVersion() != null) {
+            node.put("lastMajorVersion", entity.getLastMajorVersion());
+        }
+        if (entity.getTmpTrackingId() != null) {
+            node.put("tmpTrackingId", entity.getTmpTrackingId());
+        }
+        if (entity.getCreatedAt() != null) {
+            node.put("createdAt", entity.getCreatedAt().toString());
+        }
+
+        return new AdvisoryWrapper(node);
     }
 
     /**
@@ -83,12 +120,11 @@ public class AdvisoryWrapper {
         String jsonStr = objMapper.writeValueAsString(advisoryToClone.advisoryNode);
 
         AdvisoryWrapper newAdvisory = new AdvisoryWrapper(objMapper.readValue(jsonStr, ObjectNode.class))
-                .setType(ObjectType.AdvisoryVersion)
-                .setAdvisoryReference(advisoryToClone.getAdvisoryId());
+                .setType(ObjectType.AdvisoryVersion);
         RemoveIdHelper.removeCommentIds(newAdvisory.getCsaf());
        
-        RemoveIdHelper.removeIds(newAdvisory.advisoryNode, "_rev");
-        
+        RemoveIdHelper.removeIds(newAdvisory.advisoryNode, REVISION_FIELD.getDbName());
+        RemoveIdHelper.removeIds(newAdvisory.advisoryNode, ID_FIELD.getDbName());
         return newAdvisory;
     }
 
@@ -292,7 +328,7 @@ public class AdvisoryWrapper {
     public ObjectType getType() {
 
         try {
-            String typeText = getTextFor(CouchDbField.TYPE_FIELD);
+            String typeText = getTextFor(LegacyDocumentField.TYPE_FIELD);
             return (typeText != null) ? ObjectType.valueOf(typeText) : null;
         } catch (IllegalArgumentException ex) {
             return null; // unknown type
@@ -301,19 +337,7 @@ public class AdvisoryWrapper {
 
     private AdvisoryWrapper setType(ObjectType newValue) {
 
-        this.advisoryNode.put(CouchDbField.TYPE_FIELD.getDbName(), newValue.name());
-        return this;
-    }
-
-    /**
-     * set reference form AdvisoryVersion to source advisory in the advisory metadata
-     *
-     * @param advisoryId the id of the referenced advisory
-     * @return this
-     */
-    private AdvisoryWrapper setAdvisoryReference(String advisoryId) {
-
-        this.advisoryNode.put(AdvisoryField.ADVISORY_REFERENCE.getDbName(), advisoryId);
+        this.advisoryNode.put(LegacyDocumentField.TYPE_FIELD.getDbName(), newValue.name());
         return this;
     }
 
@@ -362,6 +386,9 @@ public class AdvisoryWrapper {
 
     public int getLastMajorVersion() {
         String lastVersion = getTextFor(AdvisoryField.LAST_VERSION);
+        if (lastVersion == null) {
+            return 0;
+        }
         if (usesSemanticVersioning()) {
             return new Semver(lastVersion).getMajor();
         } else {
@@ -557,8 +584,7 @@ public class AdvisoryWrapper {
      */
     public AdvisoryWrapper setDocumentTrackingVersion(String newVersion) {
 
-        ObjectNode trackingNode = getOrCreateTrackingNode();
-        trackingNode.put("version", newVersion);
+        putIntoTracking("version", newVersion);
         return this;
     }
 
@@ -571,8 +597,7 @@ public class AdvisoryWrapper {
      */
     public AdvisoryWrapper setDocumentTrackingId(String newId) {
 
-        ObjectNode trackingNode = getOrCreateTrackingNode();
-        trackingNode.put("id", newId);
+        putIntoTracking("id", newId);
         return this;
     }
 
@@ -590,8 +615,7 @@ public class AdvisoryWrapper {
 
     private AdvisoryWrapper setDocumentTrackingStatus(String newState) {
 
-        ObjectNode trackingNode = getOrCreateTrackingNode();
-        trackingNode.put("status", newState);
+        putIntoTracking("status", newState);
         return this;
     }
 
@@ -606,6 +630,7 @@ public class AdvisoryWrapper {
                 getOrCreateTrackingNode(), List.of("generator", "engine")
         );
         engineNode.put("name", engineName);
+        sortKeys(engineNode);
         return this;
     }
 
@@ -620,6 +645,7 @@ public class AdvisoryWrapper {
                 getOrCreateTrackingNode(), List.of("generator", "engine")
         );
         engineNode.put("version", engineVersion);
+        sortKeys(engineNode);
         return this;
     }
 
@@ -632,6 +658,9 @@ public class AdvisoryWrapper {
         if (nextNode == null) {
             nextNode = jacksonMapper.createObjectNode();
             node.set(ptr.get(0), nextNode);
+            if (node != this.advisoryNode) {
+                sortKeys(node);
+            }
         }
         return getOrCreateObjectNode(nextNode, ptr.subList(1, ptr.size()));
     }
@@ -649,6 +678,7 @@ public class AdvisoryWrapper {
         }
         entry.put("number", this.getDocumentTrackingVersion());
         entry.put("summary", summary);
+        sortKeys(entry);
         return this;
     }
 
@@ -664,6 +694,7 @@ public class AdvisoryWrapper {
         lastHistoryNode.put("number", this.getDocumentTrackingVersion());
         lastHistoryNode.put("summary", summary);
         lastHistoryNode.put("date", timestamp);
+        sortKeys(lastHistoryNode);
         return this;
     }
 
@@ -676,6 +707,7 @@ public class AdvisoryWrapper {
         ObjectNode lastHistoryNode = getLastHistoryElementByDate();
         lastHistoryNode.put("number", newNumber);
         lastHistoryNode.put("date", newDate);
+        sortKeys(lastHistoryNode);
         return this;
     }
 
@@ -723,7 +755,9 @@ public class AdvisoryWrapper {
                 }
             });
         }
-        getOrCreateTrackingNode().set("revision_history", newHistoryNode);
+        ObjectNode trackingNode = getOrCreateTrackingNode();
+        trackingNode.set("revision_history", newHistoryNode);
+        sortKeys(trackingNode);
     }
 
     /**
@@ -742,9 +776,35 @@ public class AdvisoryWrapper {
                     CsafExceptionKey.InvalidDateTimeFormat, HttpStatus.BAD_REQUEST);
         }
 
-        ObjectNode trackingNode = getOrCreateTrackingNode();
-        trackingNode.put("current_release_date", newDate);
+        putIntoTracking("current_release_date", newDate);
         return this;
+    }
+
+    /**
+     * Sort the keys of the given object alphabetically. Only this object is sorted, not the objects in it, and the
+     * order of arrays stays. Used after the backend has inserted a value into the object, so that the keys are in
+     * order whatever order the client sent them in. Nodes the backend does not insert into keep the client's order.
+     *
+     * @param node the object whose keys are sorted
+     */
+    private static void sortKeys(ObjectNode node) {
+
+        List<Map.Entry<String, JsonNode>> entries = node.properties().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .toList();
+        node.removeAll();
+        entries.forEach(entry -> node.set(entry.getKey(), entry.getValue()));
+    }
+
+    /**
+     * Put a text value into the document tracking node and sort the keys of the node.
+     * Create nodes when they not exist.
+     */
+    private void putIntoTracking(String key, String value) {
+
+        ObjectNode trackingNode = getOrCreateTrackingNode();
+        trackingNode.put(key, value);
+        sortKeys(trackingNode);
     }
 
     private ArrayNode getOrCreateHistoryNode() {
@@ -756,6 +816,7 @@ public class AdvisoryWrapper {
             final ObjectMapper jacksonMapper = new JsonMapper();
             historyNode = jacksonMapper.createArrayNode();
             trackingNode.set(revHistory, historyNode);
+            sortKeys(trackingNode);
         }
         return historyNode;
     }
@@ -782,37 +843,13 @@ public class AdvisoryWrapper {
                     CsafExceptionKey.InvalidDateTimeFormat, HttpStatus.BAD_REQUEST);
         }
 
-        ObjectNode trackingNode = getOrCreateTrackingNode();
-        trackingNode.put("initial_release_date", newDate);
+        putIntoTracking("initial_release_date", newDate);
         return this;
     }
 
     public String advisoryAsString() {
 
         return this.advisoryNode.toString();
-    }
-
-    public static AdvisoryInformationResponse convertToAdvisoryInfo(JsonNode doc, Map<DbField,
-            BiConsumer<AdvisoryInformationResponse, String>> infoFields) {
-        String advisoryId = doc.get(ID_FIELD.getDbName()).asString();
-        final AdvisoryInformationResponse response = new AdvisoryInformationResponse(advisoryId);
-        infoFields.forEach((key, value) -> setValueInResponse(response, key, doc, value));
-
-        return response;
-    }
-
-    private static void setValueInResponse(AdvisoryInformationResponse response, DbField field, JsonNode doc, BiConsumer<AdvisoryInformationResponse, String> advisorySetter) {
-
-        String value;
-        if (field.equals(ID_FIELD)) {
-            value = doc.get(ID_FIELD.getDbName()).asString();
-        } else if (field.equals(REVISION_FIELD)) {
-            value = doc.get(REVISION_FIELD.getDbName()).asString();
-        } else {
-            String jsonPtrExpr = String.join("/", field.getFieldPath());
-            value = doc.at("/" + jsonPtrExpr).asString();
-        }
-        advisorySetter.accept(response, value);
     }
 
     /**
@@ -926,6 +963,7 @@ public class AdvisoryWrapper {
             final ObjectMapper jacksonMapper = new JsonMapper();
             referencesNode = jacksonMapper.createArrayNode();
             documentNode.set("references", referencesNode);
+            sortKeys(documentNode);
         }
 
         // either update existing ref node
@@ -936,6 +974,7 @@ public class AdvisoryWrapper {
                     && !categoryNode.isMissingNode() && "self".equals(categoryNode.asString())
                     && !summaryNode.isMissingNode() && summary.equals(summaryNode.asString())) {
                 ((ObjectNode) existingEntry).put("url", url);
+                sortKeys((ObjectNode) existingEntry);
                 return this;
             }
         }
@@ -945,6 +984,7 @@ public class AdvisoryWrapper {
         entry.put("category", "self");
         entry.put("summary", summary);
         entry.put("url", url);
+        sortKeys(entry);
         return this;
     }
 

@@ -6,6 +6,7 @@ public enum CsafExceptionKey {
     NoPermissionForAdvisory,
     InvalidDateTimeFormat,
     InvalidFilterExpression,
+    InvalidListParameter,
     UnknownExportFormat,
     ExportTimeout,
     InvalidObjectType,
@@ -17,5 +18,6 @@ public enum CsafExceptionKey {
     OutdatedImport,
     ImportVersioningTypeMismatch,
     AdvisoryNotPublished,
-    TrackingIdAlreadyAssigned;
+    TrackingIdAlreadyAssigned,
+    CsafHasWrongRevision;
 }
