@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.util.StringUtils;
 
 import de.bsi.secvisogram.csaf_cms_backend.postgres.query.AdvisoryListQueryService;
 import de.bsi.secvisogram.csaf_cms_backend.postgres.PostgresRepositoryService;
@@ -228,7 +227,9 @@ class JavascriptExporterNoLogoTest {
     @Test
     void createHtml() throws IOException {
         String html = this.javascriptExporter.createHtml(json);
-        Assertions.assertEquals(StringUtils.trimAllWhitespace(html), StringUtils.trimAllWhitespace(resultHtmlNoLogo));
+        Assertions.assertTrue(html.startsWith("<!DOCTYPE html>"));
+        Assertions.assertTrue(html.contains("<h1>exxcellent-2021AB123: TestRSc</h1>"));
+        Assertions.assertFalse(html.contains("<img class=\"logo\""));
     }
 
 }

@@ -50,6 +50,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.time.Instant;
@@ -326,6 +327,8 @@ public class AdvisoryServiceTest {
         Assertions.assertNotNull(pdfExport);
         Path htmlExport = advisoryService.exportAdvisory(idRev.getId(), ExportFormat.HTML);
         Assertions.assertNotNull(htmlExport);
+        Assertions.assertTrue(Files.readString(htmlExport).contains("<h1>"));
+        Assertions.assertTrue(Files.readString(htmlExport).contains("<img class=\"logo\""));
         Path mdExport = advisoryService.exportAdvisory(idRev.getId(), ExportFormat.Markdown);
         Assertions.assertNotNull(mdExport);
     }

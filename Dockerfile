@@ -3,6 +3,12 @@ FROM eclipse-temurin:25.0.5.1_2-jdk@sha256:ce2ef9d2d67a68de5e196d4de9d743327c44a
 COPY . /build
 WORKDIR /build
 
+# Install Node.js/npm for bundling the CSAF HTML renderer during Maven resource generation.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends nodejs npm && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
 # Normalize potential CRLF line endings (e.g. from a Windows checkout) so the mvnw shebang works.
 RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
 
