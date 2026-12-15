@@ -1,7 +1,13 @@
 # Context is relative to ../compose.yaml.
+#
+# `image` is overridden with a local name: Compose tags a built image with the service's
+# `image`, which cannot contain a digest (the base file may pin name:tag@sha256:...). It also
+# keeps the local build from overwriting the pulled ghcr.io image.
 
 services:
   backend-cms:
+    image: csaf-cms-dev/backend-cms:local
+    pull_policy: build
     build:
       context: ..
       dockerfile: Dockerfile

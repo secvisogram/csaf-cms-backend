@@ -1,17 +1,27 @@
 # All paths are relative to ../compose.yaml.
+#
+# Each service overrides `image` with a local name: the base file pins images by digest
+# (name:tag@sha256:...), and Compose tags a built image with the service's `image`, which
+# cannot contain a digest. It also keeps local builds from overwriting the pulled images.
 
 services:
   backend-cms:
+    image: csaf-cms-dev/backend-cms:local
+    pull_policy: build
     build:
       context: ..
       dockerfile: Dockerfile
 
   secvisogram:
+    image: csaf-cms-dev/secvisogram:local
+    pull_policy: build
     build:
       context: ../../secvisogram
       dockerfile: Dockerfile
 
   validator:
+    image: csaf-cms-dev/validator:local
+    pull_policy: build
     build:
       context: ../../csaf-validator-service
       dockerfile: Dockerfile
