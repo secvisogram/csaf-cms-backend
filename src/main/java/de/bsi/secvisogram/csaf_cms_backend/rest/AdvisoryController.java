@@ -36,7 +36,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 
@@ -194,13 +193,12 @@ public class AdvisoryController {
             @Parameter(
                     in = ParameterIn.PATH,
                     description = "The ID of the advisory to read."
-            ) String advisoryId
+            ) UUID advisoryId
     ) {
 
         LOG.debug("readCsafDocument");
-        checkValidUuid(advisoryId);
         try {
-            return ResponseEntity.ok(advisoryService.getAdvisory(advisoryId));
+            return ResponseEntity.ok(advisoryService.getAdvisory(advisoryId.toString()));
         } catch (IdNotFoundException idNfEx) {
             LOG.info("Advisory with given ID not found");
             return ResponseEntity.notFound().build();
@@ -377,7 +375,7 @@ public class AdvisoryController {
     public ResponseEntity<EntityUpdateResponse> changeCsafDocument(
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory to change.")
-            String advisoryId,
+            UUID advisoryId,
             @RequestParam
             @Parameter(description = "The optimistic locking revision.")
             String revision,
@@ -386,9 +384,8 @@ public class AdvisoryController {
     ) throws IOException {
 
         LOG.debug("changeCsafDocument");
-        checkValidUuid(advisoryId);
         try {
-            String newRevision = advisoryService.updateAdvisory(advisoryId, revision, changedCsafJson);
+            String newRevision = advisoryService.updateAdvisory(advisoryId.toString(), revision, changedCsafJson);
             return ResponseEntity.ok(new EntityUpdateResponse(newRevision));
         } catch (IdNotFoundException idNfEx) {
             LOG.info("Advisory with given ID not found");
@@ -446,17 +443,16 @@ public class AdvisoryController {
     public ResponseEntity<String> createNewCsafDocumentVersion(
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory to change.")
-            String advisoryId,
+            UUID advisoryId,
             @RequestParam
             @Parameter(description = "The optimistic locking revision.")
             String revision
     ) {
 
         LOG.debug("createNewCsafDocumentVersion");
-        checkValidUuid(advisoryId);
 
         try {
-            String newRevision = advisoryService.createNewCsafDocumentVersion(advisoryId, revision);
+            String newRevision = advisoryService.createNewCsafDocumentVersion(advisoryId.toString(), revision);
             return ResponseEntity.ok(newRevision);
         } catch (IOException ex) {
             return ResponseEntity.internalServerError().build();
@@ -517,17 +513,16 @@ public class AdvisoryController {
     public ResponseEntity<String> assignTrackingId(
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory to assign the tracking id for.")
-            String advisoryId,
+            UUID advisoryId,
             @RequestParam
             @Parameter(description = "The optimistic locking revision.")
             String revision
     ) {
 
         LOG.debug("assignTrackingId");
-        checkValidUuid(advisoryId);
 
         try {
-            String newRevision = advisoryService.assignTrackingId(advisoryId, revision);
+            String newRevision = advisoryService.assignTrackingId(advisoryId.toString(), revision);
             return ResponseEntity.ok(newRevision);
         } catch (IOException ex) {
             return ResponseEntity.internalServerError().build();
@@ -584,7 +579,7 @@ public class AdvisoryController {
             @Parameter(
                     in = ParameterIn.PATH,
                     description = "The ID of the advisory to change."
-            ) String advisoryId,
+            ) UUID advisoryId,
             @RequestParam
             @Parameter(
                     description = "The optimistic locking revision."
@@ -592,9 +587,8 @@ public class AdvisoryController {
     ) {
 
         LOG.debug("deleteCsafDocument");
-        checkValidUuid(advisoryId);
         try {
-            advisoryService.deleteAdvisory(advisoryId, revision);
+            advisoryService.deleteAdvisory(advisoryId.toString(), revision);
             return ResponseEntity.ok().build();
         } catch (IdNotFoundException idNfEx) {
             LOG.info("Advisory with given ID not found");
@@ -750,17 +744,16 @@ public class AdvisoryController {
     public ResponseEntity<InputStreamResource> exportAdvisory(
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory to export.")
-            String advisoryId,
+            UUID advisoryId,
             @RequestParam(required = false)
             @Parameter(description = "The format in which the document shall be exported.")
             ExportFormat format
     ) {
         LOG.debug("exportAdvisory");
-        checkValidUuid(advisoryId);
         Path filePath = null;
         try {
             // export to local temporary file
-            filePath = advisoryService.exportAdvisory(advisoryId, format);
+            filePath = advisoryService.exportAdvisory(advisoryId.toString(), format);
 
             // return the export file through a stream (should be okay even with big files)
             final InputStream inputStream = Files.newInputStream(filePath);
@@ -837,27 +830,26 @@ public class AdvisoryController {
     public ResponseEntity<String> setWorkflowStateToDraft(
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory to change the workflow state of.")
-            String advisoryId,
+            UUID advisoryId,
             @RequestParam
             @Parameter(description = "The optimistic locking revision.")
             String revision
     ) throws IOException {
 
         LOG.debug("setWorkflowStateToDraft");
-        checkValidUuid(advisoryId);
         return changeWorkflowState(advisoryId, revision, WorkflowState.Draft);
     }
 
-    private ResponseEntity<String> changeWorkflowState(String advisoryId, String revision, WorkflowState state) throws IOException {
+    private ResponseEntity<String> changeWorkflowState(UUID advisoryId, String revision, WorkflowState state) throws IOException {
 
         return this.changeWorkflowState(advisoryId, revision, state, null, null);
     }
 
-    private ResponseEntity<String> changeWorkflowState(String advisoryId, String revision, WorkflowState state,
+    private ResponseEntity<String> changeWorkflowState(UUID advisoryId, String revision, WorkflowState state,
                                                        String proposedTime, DocumentTrackingStatus documentTrackingStatus) throws IOException {
         try {
             String newRevision = advisoryService.changeAdvisoryWorkflowState(
-                    advisoryId, revision, state, proposedTime, documentTrackingStatus);
+                    advisoryId.toString(), revision, state, proposedTime, documentTrackingStatus);
             return ResponseEntity.ok(newRevision);
         } catch (DatabaseException dbEx) {
             return ResponseEntity.badRequest().build();
@@ -903,14 +895,13 @@ public class AdvisoryController {
     public ResponseEntity<String> setWorkflowStateToReview(
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory to change the workflow state of.")
-            String advisoryId,
+            UUID advisoryId,
             @RequestParam
             @Parameter(description = "The optimistic locking revision.")
             String revision
     ) throws IOException {
 
         LOG.debug("setWorkflowStateToReview");
-        checkValidUuid(advisoryId);
         return changeWorkflowState(advisoryId, revision, WorkflowState.Review);
     }
 
@@ -951,14 +942,13 @@ public class AdvisoryController {
     public ResponseEntity<String> setWorkflowStateToApproved(
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory to change the workflow state of.")
-            String advisoryId,
+            UUID advisoryId,
             @RequestParam
             @Parameter(description = "The optimistic locking revision.")
             String revision
     ) throws IOException {
 
         LOG.debug("setWorkflowStateToApproved");
-        checkValidUuid(advisoryId);
         return changeWorkflowState(advisoryId, revision, WorkflowState.Approved);
     }
 
@@ -1004,7 +994,7 @@ public class AdvisoryController {
     public ResponseEntity<String> setWorkflowStateToRfPublication(
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory to change the workflow state of.")
-            String advisoryId,
+            UUID advisoryId,
             @RequestParam @Parameter(description = "The optimistic locking revision.") String revision,
             @RequestParam(required = false)
             @Parameter(description = "Proposed Time at which the publication should take place as ISO-8601 UTC string.")
@@ -1012,7 +1002,6 @@ public class AdvisoryController {
     ) throws IOException {
 
         LOG.debug("setWorkflowStateToRfPublication");
-        checkValidUuid(advisoryId);
         return changeWorkflowState(advisoryId, revision, WorkflowState.RfPublication, proposedTime, null);
     }
 
@@ -1057,7 +1046,7 @@ public class AdvisoryController {
     public ResponseEntity<String> setWorkflowStateToAutoPublish(
       @PathVariable
       @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory to change the workflow state of.")
-      String advisoryId,
+      UUID advisoryId,
       @RequestParam @Parameter(description = "Optimistic locking revision.")
       String revision,
       @RequestParam(required = false)
@@ -1069,7 +1058,6 @@ public class AdvisoryController {
       DocumentTrackingStatus documentTrackingStatus
     ) throws IOException {
       LOG.debug("setWorkflowStateToAutoPublish");
-      checkValidUuid(advisoryId);
       return changeWorkflowState(advisoryId, revision, WorkflowState.AutoPublish, proposedTime, documentTrackingStatus);
     }
 
@@ -1112,7 +1100,7 @@ public class AdvisoryController {
     public ResponseEntity<String> setWorkflowStateToPublished(
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory to change the workflow state of.")
-            String advisoryId,
+            UUID advisoryId,
             @RequestParam @Parameter(description = "Optimistic locking revision.")
             String revision,
             @RequestParam(required = false)
@@ -1125,7 +1113,6 @@ public class AdvisoryController {
     ) throws IOException {
 
         LOG.debug("setWorkflowStateToPublish");
-        checkValidUuid(advisoryId);
         return changeWorkflowState(advisoryId, revision, WorkflowState.Published, proposedTime, documentTrackingStatus);
     }
 
@@ -1172,12 +1159,11 @@ public class AdvisoryController {
     public ResponseEntity<List<CommentInformationResponse>> listComments(
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory to get the comments of.")
-            String advisoryId
+            UUID advisoryId
     ) throws IOException {
-        checkValidUuid(advisoryId);
         LOG.debug("listComments");
         try {
-            return ResponseEntity.ok(advisoryService.getComments(advisoryId));
+            return ResponseEntity.ok(advisoryService.getComments(advisoryId.toString()));
         } catch (CsafException ex) {
             return apiError(ex.getRecommendedHttpState(), ex.getMessage());
         } catch (AccessDeniedException adEx) {
@@ -1236,13 +1222,12 @@ public class AdvisoryController {
     public ResponseEntity<EntityCreateResponse> createComment(
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory to add the comments to.")
-            String advisoryId,
+            UUID advisoryId,
             @RequestBody CreateCommentRequest newComment) {
 
         LOG.debug("createComment");
-        checkValidUuid(advisoryId);
         try {
-            IdAndRevision idRev = advisoryService.addComment(advisoryId, newComment);
+            IdAndRevision idRev = advisoryService.addComment(advisoryId.toString(), newComment);
             URI commentLocation = URI.create("advisories/" + advisoryId + "/comments/" + idRev.getId());
             EntityCreateResponse createResponse = new EntityCreateResponse(idRev.getId(), idRev.getRevision());
             return ResponseEntity.created(commentLocation).body(createResponse);
@@ -1302,17 +1287,15 @@ public class AdvisoryController {
     public ResponseEntity<List<AnswerInformationResponse>> listAnswers(
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory to the comment belongs to.")
-            String advisoryId,
+            UUID advisoryId,
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the comment to get answers of.")
-            String commentId
+            UUID commentId
     ) throws IOException {
 
         LOG.debug("listAnswers");
-        checkValidUuid(advisoryId);
-        checkValidUuid(commentId);
         try {
-            return ResponseEntity.ok(advisoryService.getAnswers(advisoryId, commentId));
+            return ResponseEntity.ok(advisoryService.getAnswers(advisoryId.toString(), commentId.toString()));
         } catch (CsafException ex) {
             return apiError(ex.getRecommendedHttpState(), ex.getMessage());
         } catch (AccessDeniedException adEx) {
@@ -1361,18 +1344,16 @@ public class AdvisoryController {
     public ResponseEntity<EntityCreateResponse> addAnswer(
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory the answered comment belongs to.")
-            String advisoryId,
+            UUID advisoryId,
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the comment to add the answer to.")
-            String commentId,
+            UUID commentId,
             @RequestBody String answerCommentText
     ) {
 
         LOG.debug("addAnswer");
-        checkValidUuid(advisoryId);
-        checkValidUuid(commentId);
         try {
-            IdAndRevision idRev = advisoryService.addAnswer(advisoryId, commentId, answerCommentText);
+            IdAndRevision idRev = advisoryService.addAnswer(advisoryId.toString(), commentId.toString(), answerCommentText);
             URI answerLocation = URI.create("advisories/" + advisoryId + "/comments/" + commentId + "/answers/" + idRev.getId());
             EntityCreateResponse createResponse = new EntityCreateResponse(idRev.getId(), idRev.getRevision());
             return ResponseEntity.created(answerLocation).body(createResponse);
@@ -1440,19 +1421,17 @@ public class AdvisoryController {
     public ResponseEntity<EntityUpdateResponse> changeComment(
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory a comment of.")
-            String advisoryId,
+            UUID advisoryId,
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the comment to change.")
-            String commentId,
+            UUID commentId,
             @RequestParam @Parameter(description = "Optimistic locking revision.")
             String revision,
             @RequestBody String newCommentText) {
 
         LOG.debug("changeComment");
-        checkValidUuid(advisoryId);
-        checkValidUuid(commentId);
         try {
-            String newRevision = advisoryService.updateComment(advisoryId, commentId, revision, newCommentText);
+            String newRevision = advisoryService.updateComment(advisoryId.toString(), commentId.toString(), revision, newCommentText);
             return ResponseEntity.ok(new EntityUpdateResponse(newRevision));
         } catch (IdNotFoundException idNfEx) {
             LOG.info("Comment with given ID not found");
@@ -1512,24 +1491,21 @@ public class AdvisoryController {
     public ResponseEntity<EntityUpdateResponse> changeAnswer(
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory the answered comment belongs to.")
-            String advisoryId,
+            UUID advisoryId,
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the comment to change an answer of.")
-            String commentId,
+            UUID commentId,
             @PathVariable
             @Parameter(in = ParameterIn.PATH, description = "The ID of the answer to change.")
-            String answerId,
+            UUID answerId,
             @RequestParam
             @Parameter(description = "Optimistic locking revision of the answer.")
             String revision,
             @RequestBody String newAnswerText) {
 
         LOG.debug("changeAnswer");
-        checkValidUuid(advisoryId);
-        checkValidUuid(commentId);
-        checkValidUuid(answerId);
         try {
-            String newRevision = advisoryService.updateComment(advisoryId, answerId, revision, newAnswerText);
+            String newRevision = advisoryService.updateComment(advisoryId.toString(), answerId.toString(), revision, newAnswerText);
             return ResponseEntity.ok(new EntityUpdateResponse(newRevision));
         } catch (IdNotFoundException idNfEx) {
             LOG.info("Comment with given ID not found");
@@ -1558,19 +1534,6 @@ public class AdvisoryController {
      */
     public static String sanitize(Object value) {
         return (value != null) ? value.toString().replaceAll("[\r\n]", "") : "";
-    }
-
-    /**
-     * Check whether the given id is a valid uuid
-     *
-     * @param uuidString the string to check
-     */
-    private static void checkValidUuid(String uuidString) {
-        try {
-            UUID.fromString(uuidString);
-        } catch (IllegalArgumentException iaEx) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not a valid UUID!", iaEx);
-        }
     }
 
 }
