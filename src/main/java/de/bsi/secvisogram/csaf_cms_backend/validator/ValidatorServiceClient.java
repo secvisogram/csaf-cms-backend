@@ -3,6 +3,7 @@ package de.bsi.secvisogram.csaf_cms_backend.validator;
 import de.bsi.secvisogram.csaf_cms_backend.exception.CsafException;
 import de.bsi.secvisogram.csaf_cms_backend.exception.CsafExceptionKey;
 import de.bsi.secvisogram.csaf_cms_backend.json.AdvisoryWrapper;
+import de.bsi.secvisogram.csaf_cms_backend.json.RemoveIdHelper;
 import java.nio.charset.StandardCharsets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,11 +29,11 @@ public class ValidatorServiceClient {
     private static final Logger LOG = LoggerFactory.getLogger(ValidatorServiceClient.class);
 
     private static final String VALIDATE_ENDPOINT = "/validate";
-    private static final ValidationRequestTest csafSchemaTest = new ValidationRequestTest("test", "csaf_2_0");
-    private static final ValidationRequestTest mandatoryTest = new ValidationRequestTest("preset", "mandatory");
-    // private static final ValidationRequestTest optionalTest = new ValidationRequestTest("preset", "optional");
-    // private static final ValidationRequestTest informativeTest = new ValidationRequestTest("preset", "informative");
-    private static final ValidationRequestTest[] allValidationTests = {csafSchemaTest, mandatoryTest};
+    /**
+     * The strict schema test and all mandatory tests. The preset exists for every CSAF version, the validator service
+     * detects the version of the document itself.
+     */
+    private static final ValidationRequestTest basicTests = new ValidationRequestTest("preset", "basic");
 
     public static boolean isAdvisoryValid(String baseUrl, AdvisoryWrapper advisory) throws CsafException {
 
@@ -139,7 +140,8 @@ public class ValidatorServiceClient {
     }
 
     /**
-     * Convert csaf part of advisory into a validator service request
+     * Convert csaf part of advisory into a validator service request. The IDs that comments refer to are left out, they
+     * are not part of the CSAF document and the strict schema does not allow them.
      *
      * @param advisory the advisory to convert
      * @return the request
@@ -150,6 +152,7 @@ public class ValidatorServiceClient {
         final ObjectMapper jacksonMapper = new JsonMapper();
         String jsonStr = jacksonMapper.writeValueAsString(advisory.getCsaf());
         ObjectNode csafNode = jacksonMapper.readValue(jsonStr, ObjectNode.class);
+        RemoveIdHelper.removeCommentIds(csafNode);
         return advisoryToRequest(csafNode);
     }
 
@@ -163,7 +166,7 @@ public class ValidatorServiceClient {
     String advisoryToRequest(JsonNode csafNode) throws JacksonException {
 
         final ObjectMapper jacksonMapper = new JsonMapper();
-        ValidationRequest request = new ValidationRequest(csafNode, allValidationTests);
+        ValidationRequest request = new ValidationRequest(csafNode, basicTests);
         ObjectWriter writer = jacksonMapper.writerWithDefaultPrettyPrinter();
         return writer.writeValueAsString(request);
     }
