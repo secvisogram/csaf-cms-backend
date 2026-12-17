@@ -159,7 +159,7 @@ services:
         condition: service_healthy
     
   validator:
-    image: ghcr.io/secvisogram/csaf-validator-service:3.0.7@sha256:79ecbdbcfe36294076c06074ddd206fc7dd64200bc20a11d5c41ec9e5c5e44ee
+    image: ghcr.io/secvisogram/csaf-validator-service:3.1.0@sha256:dd73df2ebb5f1b601be6b62860352040c562bed38594ffb0c96afda01d2614b7
     env_file: .env
     ports:
       - "$CSAF_VALIDATOR_PORT:8082"
@@ -205,7 +205,7 @@ services:
     restart: on-failure
 
   secvisogram:
-    image: ghcr.io/secvisogram/secvisogram:2.6.22@sha256:27f94d9acf52451ac8a081eca5893d1fd85c8fac5767afdeeb7e20b8313ceff4
+    image: ghcr.io/secvisogram/secvisogram:2.7.0@sha256:f45e98aba8fe12de585e509b13e8bff420e8601427b01b8b3c742ed4e744988b
     volumes:
       - "./config/secvisogram/appspecific:/usr/share/nginx/html/.well-known/appspecific:ro"
     healthcheck:
