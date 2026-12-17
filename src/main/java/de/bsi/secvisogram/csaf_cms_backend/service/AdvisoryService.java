@@ -10,6 +10,7 @@ import de.bsi.secvisogram.csaf_cms_backend.postgres.query.AdvisoryListQueryServi
 import de.bsi.secvisogram.csaf_cms_backend.postgres.query.AdvisoryListSort;
 import de.bsi.secvisogram.csaf_cms_backend.postgres.query.AdvisoryPageProjection;
 import de.bsi.secvisogram.csaf_cms_backend.postgres.query.AdvisoryVersionListProjection;
+import de.bsi.secvisogram.csaf_cms_backend.postgres.query.AdvisoryVersionProjection;
 import de.bsi.secvisogram.csaf_cms_backend.postgres.PostgresRepositoryService;
 import de.bsi.secvisogram.csaf_cms_backend.postgres.query.UnsupportedFilterException;
 import de.bsi.secvisogram.csaf_cms_backend.postgres.entity.*;
@@ -657,6 +658,65 @@ public class AdvisoryService {
         } catch (IOException e) {
             throw new DatabaseException(e);
         }
+    }
+
+    /**
+     * The stored versions of an advisory which the user may view, newest first. A version is stored when it is
+     * replaced by a newer one, so the current version is not in the list.
+     *
+     * @param advisoryId the ID of the advisory
+     * @return the versions, without their CSAF documents
+     * @throws CsafException NOT_FOUND if there is no advisory with the given ID
+     */
+    @Secured({CsafRoles.ROLE_REGISTERED, CsafRoles.ROLE_AUDITOR})
+    @Transactional(readOnly = true)
+    public List<AdvisoryVersionInformationResponse> getAdvisoryVersions(UUID advisoryId) throws CsafException {
+
+        if (!postgresService.existsAdvisoryById(advisoryId)) {
+            throw new CsafException("Can not find advisory with ID " + advisoryId, AdvisoryNotFound, NOT_FOUND);
+        }
+        Authentication credentials = getAuthentication();
+        return advisoryListQueryService.findVersionsOfAdvisory(advisoryId).stream()
+                .filter(version -> canViewAdvisory(version.owner(), WorkflowState.valueOf(version.workflowState()),
+                        credentials, version.currentReleaseDate()))
+                .map(version -> new AdvisoryVersionInformationResponse(version.versionId(), advisoryId.toString(),
+                        version.trackingVersion(), version.documentTrackingId(), version.title(),
+                        WorkflowState.valueOf(version.workflowState()), version.owner(),
+                        version.currentReleaseDate(), version.createdAt()))
+                .toList();
+    }
+
+    /**
+     * One stored version of an advisory with its CSAF document. It is read-only: it has no revision and allows no
+     * changes.
+     *
+     * @param versionId the ID of the version, see {@link #getAdvisoryVersions}
+     * @return the version; its advisoryId is the ID of the advisory it belongs to
+     * @throws CsafException NOT_FOUND if there is no such version, UNAUTHORIZED if the user may not view it
+     */
+    @Secured({CsafRoles.ROLE_REGISTERED, CsafRoles.ROLE_AUDITOR})
+    @Transactional(readOnly = true)
+    public AdvisoryResponse getAdvisoryVersion(UUID versionId) throws CsafException {
+
+        AdvisoryVersionEntity version = postgresService.findAdvisoryVersionById(versionId)
+                .orElseThrow(() -> new CsafException("Can not find advisory version with ID " + versionId,
+                        AdvisoryVersionNotFound, NOT_FOUND));
+        WorkflowState workflowState = WorkflowState.valueOf(version.getWorkflowState());
+        JsonNode csaf = version.getCsaf();
+        String releaseDate = csaf.at("/document/tracking/current_release_date").asString(null);
+        if (!canViewAdvisory(version.getOwner(), workflowState, getAuthentication(), releaseDate)) {
+            throw new CsafException("The user has no permission to view this advisory version",
+                    NoPermissionForAdvisory, UNAUTHORIZED);
+        }
+
+        // changeable, deletable, canCreateVersion and allowedStateChanges keep their defaults: nothing is allowed
+        AdvisoryResponse response = new AdvisoryResponse(version.getAdvisory().getId().toString(), workflowState, csaf);
+        response.setTitle(csaf.at("/document/title").asString(null));
+        response.setDocumentTrackingId(csaf.at("/document/tracking/id").asString(null));
+        response.setCurrentReleaseDate(releaseDate);
+        response.setOwner(version.getOwner());
+        response.setCreatedAt(version.getCreatedAt().toString());
+        return response;
     }
 
     /**

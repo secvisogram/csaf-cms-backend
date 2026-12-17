@@ -4,6 +4,8 @@ import de.bsi.secvisogram.csaf_cms_backend.SecvisogramApplication;
 import de.bsi.secvisogram.csaf_cms_backend.exception.CsafException;
 import de.bsi.secvisogram.csaf_cms_backend.rest.error.ApiError;
 import de.bsi.secvisogram.csaf_cms_backend.rest.response.AdvisoryPageResponse;
+import de.bsi.secvisogram.csaf_cms_backend.rest.response.AdvisoryResponse;
+import de.bsi.secvisogram.csaf_cms_backend.rest.response.AdvisoryVersionInformationResponse;
 import de.bsi.secvisogram.csaf_cms_backend.service.AdvisoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -17,18 +19,21 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Version 2 of the advisory list: paged, sorted, and filtered only on fields stored as columns.
+ * Version 2 of the advisory list: paged, sorted, and filtered only on fields stored as columns. Also reads the stored
+ * versions of an advisory.
  */
 @RestController
 @RequestMapping(SecvisogramApplication.BASE_ROUTE_V2 + "advisories")
@@ -121,6 +126,83 @@ public class AdvisoryV2Controller {
                 : Arrays.stream(sortValues).filter(value -> !value.isBlank()).toList();
         try {
             return ResponseEntity.ok(advisoryService.getAdvisoryPage(expression, page, size, sort));
+        } catch (CsafException ex) {
+            return ResponseEntity.status(ex.getRecommendedHttpState()).body(new ApiError(ex.getMessage()));
+        }
+    }
+
+    /**
+     * The stored versions of one advisory.
+     *
+     * @param advisoryId the ID of the advisory
+     * @return the versions the user may view, newest first
+     */
+    @GetMapping("/{advisoryId}/advisoryVersions")
+    @Operation(
+            summary = "Get all stored versions of an advisory.",
+            tags = {"Advisory"},
+            description = "The versions that were replaced by a newer one, newest first, without their CSAF documents."
+                    + " The current version is not in the list, see GET /api/v1/advisories/{advisoryId}. Versions the"
+                    + " user may not view are left out."
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "The stored versions; empty if none was replaced yet.",
+                content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                        array = @ArraySchema(schema =
+                                @Schema(implementation = AdvisoryVersionInformationResponse.class)))),
+        @ApiResponse(responseCode = "400", description = "Invalid UUID."),
+        @ApiResponse(responseCode = "401", description = "Unauthorized access."),
+        @ApiResponse(responseCode = "403", description = "The user has none of the roles that may read advisories."),
+        @ApiResponse(responseCode = "404", description = "Advisory not found.",
+                content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                        schema = @Schema(implementation = ApiError.class)))
+    })
+    public ResponseEntity<?> listAdvisoryVersions(
+            @PathVariable
+            @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory.")
+            UUID advisoryId
+    ) {
+        LOG.debug("listAdvisoryVersions");
+        try {
+            return ResponseEntity.ok(advisoryService.getAdvisoryVersions(advisoryId));
+        } catch (CsafException ex) {
+            return ResponseEntity.status(ex.getRecommendedHttpState()).body(new ApiError(ex.getMessage()));
+        }
+    }
+
+    /**
+     * One stored version of an advisory.
+     *
+     * @param versionId the ID of the version (not of the advisory)
+     * @return the version with its CSAF document
+     */
+    @GetMapping("/advisoryVersions/{versionId}")
+    @Operation(
+            summary = "Get a stored version of an advisory.",
+            tags = {"Advisory"},
+            description = "The CSAF document as it was when this version was replaced by a newer one. It is read-only:"
+                    + " no changes are allowed and there is no revision. advisoryId is the ID of the advisory the"
+                    + " version belongs to; createdAt is when the version was stored."
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "The requested version.",
+                content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                        schema = @Schema(implementation = AdvisoryResponse.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid UUID."),
+        @ApiResponse(responseCode = "401", description = "Unauthorized access, or the user may not view this version."),
+        @ApiResponse(responseCode = "403", description = "The user has none of the roles that may read advisories."),
+        @ApiResponse(responseCode = "404", description = "Version not found.",
+                content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                        schema = @Schema(implementation = ApiError.class)))
+    })
+    public ResponseEntity<?> readAdvisoryVersion(
+            @PathVariable
+            @Parameter(in = ParameterIn.PATH, description = "The ID of the version, from the list of versions.")
+            UUID versionId
+    ) {
+        LOG.debug("readAdvisoryVersion");
+        try {
+            return ResponseEntity.ok(advisoryService.getAdvisoryVersion(versionId));
         } catch (CsafException ex) {
             return ResponseEntity.status(ex.getRecommendedHttpState()).body(new ApiError(ex.getMessage()));
         }
