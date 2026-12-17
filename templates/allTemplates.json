@@ -6,5 +6,10 @@
   { "id": "max",
     "description":"Maximal template",
     "file":"doc-max.json"
+  },
+  { "id": "min-21",
+    "description":"Minimal template (CSAF 2.1)",
+    "file":"doc-min-21.json",
+    "csafVersion":"2.1"
   }
 ]

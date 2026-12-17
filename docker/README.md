@@ -90,8 +90,13 @@ Follow these steps **in order**:
    The `cms-db` PostgreSQL container creates its database, user and password
    from `CSAF_DB_NAME` / `CSAF_DB_USER` / `CSAF_DB_PASSWORD` in `docker/.env`
    on first start — no manual setup step is needed. The backend then applies
-   its schema automatically via Flyway migrations on startup (see
-   [documents/couchdb-to-postgres-migration.md](../documents/couchdb-to-postgres-migration.md)).
+   its schema automatically via Flyway migrations on startup; see the
+   [migration guide](../documents/couchdb-to-postgres-migration.md).
+   The document templates under `../templates` are
+   mounted read-only into the backend
+   container at `/app/templates`, matching the default `CSAF_TEMPLATES_FILE`
+   path. Keep `CSAF_TEMPLATES_FILE` relative to `/app` when changing it in
+   `.env`.
 
 4. Keycloak is initialized automatically: on startup it imports the `csaf`
    realm, the `secvisogram` client, all client roles and the development
