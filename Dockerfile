@@ -6,7 +6,6 @@ WORKDIR /build
 # Normalize potential CRLF line endings (e.g. from a Windows checkout) so the mvnw shebang works.
 RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
 
-RUN ./mvnw dependency:copy-dependencies -DoutputDirectory=./target/dependency
 RUN ./mvnw package -DskipTests
 
 FROM eclipse-temurin:25.0.5.1_2-jre@sha256:4ed132f6832e9804b123e89a849a7b4502756ae64a4ee08ebab939d9d5d0a9fa
@@ -26,7 +25,6 @@ RUN apt-get -y update && \
 
 
 COPY  --from=build /build/target/*.jar csaf-cms-backend.jar
-COPY  --from=build /build/target/dependency .
 EXPOSE 8081
 
 ENTRYPOINT ["java", "-jar", "csaf-cms-backend.jar"]
