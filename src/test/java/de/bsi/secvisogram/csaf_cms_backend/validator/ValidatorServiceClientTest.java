@@ -31,6 +31,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
 import reactor.core.publisher.Mono;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 
 @ExtendWith(MockitoExtension.class)
 public class ValidatorServiceClientTest {
@@ -57,6 +58,53 @@ public class ValidatorServiceClientTest {
                 }
             }
             """;
+
+    @Test
+    void advisoryToRequest_requestsBasicPreset() {
+
+        final ObjectMapper jacksonMapper = new JsonMapper();
+        JsonNode csaf = jacksonMapper.readTree(TEST_CSAF);
+        JsonNode request = jacksonMapper.readTree(new ValidatorServiceClient().advisoryToRequest(csaf));
+
+        assertEquals(jacksonMapper.readTree("""
+                [{"type": "preset", "name": "basic"}]
+                """), request.get("tests"));
+        assertEquals(csaf, request.get("document"));
+    }
+
+    @Test
+    void advisoryToRequest_removesCommentIdsFromRequestOnly() throws IOException, CsafException {
+
+        final String csafWithCommentIds = """
+                {
+                    "document": {
+                        "nodeId": "id-1",
+                        "category": "CSAF_BASE",
+                        "notes": [{"nodeId": "id-2", "text": "note"}]
+                    }
+                }
+                """;
+        final AdvisoryWrapper advisory = AdvisoryWrapper.createNewFromCsaf(
+                csafToRequest(csafWithCommentIds), "testuser", VersioningType.Semantic.name());
+
+        JsonNode document = new JsonMapper().readTree(new ValidatorServiceClient().advisoryToRequest(advisory))
+                .at("/document/document");
+
+        assertFalse(document.has("nodeId"));
+        assertFalse(document.at("/notes/0").has("nodeId"));
+        assertEquals("note", document.at("/notes/0/text").asString());
+        assertEquals("id-1", advisory.getCsaf().at("/document/nodeId").asString());
+        assertEquals("id-2", advisory.getCsaf().at("/document/notes/0/nodeId").asString());
+    }
+
+    @Test
+    void validatorRequestJsonTest_responseWithCsafVersion() throws JacksonException {
+
+        var resultText = """
+                { "csafVersion":"2.1", "isValid":true, "tests":[] }
+                """;
+        assertTrue(new JsonMapper().readValue(resultText, ValidatorResponse.class).isValid());
+    }
 
     @Test
     void validatorRequestJsonTest_minimalResponse() throws JacksonException {
