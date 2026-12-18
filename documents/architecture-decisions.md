@@ -29,7 +29,8 @@ Additional features and requirements are:
   `Draft`, `Review`,`Approved` and `Published`
 - Provide an API where the user can download prefilled documents as a starting
     point for new documents
-- CSAF documents should be  persisted in a document oriented database
+- CSAF documents should be persisted as JSON documents in a database that can
+  filter on their content (PostgreSQL with `jsonb`)
 - All actions may only be performed by authenticated and authorized users
   - Only authorized documents may be displayed to a user
 - Therefore, an open source user management like Keycloak should be used,
@@ -65,7 +66,7 @@ Additional features and requirements are:
 | TC1 | Implementation in Java       | Code should be implemented in a common and secure programming language. Therefore Java 17 is used as language for the project.                                                               |
 | TC2 | Rest API                     | The API should be language and framework agnostic, however. It should be possible that clients can be implemented using various frameworks and languages.                                    |
 | TC3 | OS independent development   | It should be possible to compile and run this application on all major operating systems (Linux, Mac and Windows).                                                                           |
-| TC4 | Document-oriented database   | CSAF documents shall be stored in a document-oriented database.                                                                                                                              |
+| TC4 | JSON document storage        | CSAF documents shall be stored as JSON documents. PostgreSQL with `jsonb` is used (formerly Apache CouchDB, see [couchdb-to-postgres-migration.md](couchdb-to-postgres-migration.md)).      |
 | TC5 | Deployable to a Linux server | The target platform for deployment is Linux. There must be documentation available on how to deploy and run the application. Docker is not strictly required but should be provided as well. |
 
 ### Organizational Constraints
@@ -263,10 +264,33 @@ documented, widely spread and integrates many other frameworks.
 
 ### Persistent storage
 
-As persistent storage for the CSAF-Documents the open-source document-oriented
-NoSQL database [Apache CouchDB](https://couchdb.apache.org/) is used. CouchDB
-uses the JSON format for storing documents and can filter JSON documents. For
-this reason it is a good match to CSAF documents.
+As persistent storage the open-source relational database
+[PostgreSQL](https://www.postgresql.org/) is used. The CSAF document is kept as
+one JSON value, because its structure is defined by an external specification
+and varies considerably between documents. The table `advisories` stores it
+twice:
+
+- `csaf` (`text`) holds the document exactly as the backend wrote it. It is the
+  source of truth and the only column the application reads and writes. It is
+  needed because `jsonb` does not preserve the order of the keys of a JSON
+  object (it sorts them), so a document read back from `jsonb` would differ
+  from the stored one. The text column keeps the document unchanged.
+- `csaf_jsonb` (`jsonb`) holds the same document in a form the database can
+  search. A trigger sets it from `csaf` on every write (invalid JSON is
+  rejected by the cast). The application never reads it; all search and list
+  columns are generated from it.
+
+Advisories, comments,
+audit trail entries and counters are normalized into tables, so that multi-step
+writes (e.g. an advisory update, its audit trail entry and its version snapshot)
+are transactional. The schema is managed by Flyway migrations
+(`src/main/resources/db/migration`); Hibernate only validates it.
+
+Values that are used for listing, filtering and sorting are stored in columns
+that are generated from the CSAF document by the database (see
+[Search](#search-api-v2)). The backend originally used Apache CouchDB; the
+reasons and the data migration are described in
+[couchdb-to-postgres-migration.md](couchdb-to-postgres-migration.md).
 
 ### Authorization, User management
 
@@ -293,13 +317,13 @@ track differences between JSON documents.
 
 ### Components
 
-- In the **CouchDB** all CSAF advisories and additional data like the audit trail
-  are persisted
+- In the **PostgreSQL** database all CSAF advisories and additional data like
+  the audit trail are persisted
 - The **CSAF-Validator** is a NodeJs application that provides the "CSAF extended
   validator" as REST-Service
 - The **CSAF-Backend** is a Spring Boot Application that provides the REST-Services
   for the functions for the CSAF management system
-- The **CSAF-Backend** uses the CouchDB to persist and read the CSAF advisories
+- The **CSAF-Backend** uses PostgreSQL to persist and read the CSAF advisories
   and the additional data
 - The **CSAF-Backend** uses the CSAF-Validator to validate CSAF advisories
 - The Secvisogram **React Application** is hosted on a nginx Webserver that
@@ -362,9 +386,13 @@ these must be added by the client.
 
 ### Datamodel
 
-At the current state a CSAF document will be saved as one object in the database.
-This object will also contain the owner as well as the workflow status. Other
-relevant information like comments or the audit trail will be stored separately.
+At the current state a CSAF document will be saved as one row of the table
+`advisories` (the document itself as text in `csaf`, plus a `jsonb` copy for
+searching). This row will also contain
+the owner as well as the workflow status. Other relevant information like
+comments or the audit trail will be stored separately in their own tables
+(`comments`, `audit_trail_documents`, `audit_trail_workflows`,
+`audit_trail_comments`; version snapshots in `advisory_versions`).
 In order to allow referencing a specific part of the document (e.g. by comments),
 additional node IDs must be added by the client.
 
@@ -548,6 +576,102 @@ Logs changes in comments or answers
 | `diff`       | the changed text in the comment or answer |
 | `commentId`  | reference to the ID of the comment        |
 | `changeType` | `created` or `updated`                    |
+
+### Search (API v2)
+
+`GET /api/v2/advisories` returns one page of the advisories the user may see
+(parameters `expression`, `sort`, `page`, `size`). It replaces the unpaged
+`GET /api/v1/advisories` for clients that need filtering and sorting on large
+data sets. Details of the parameters are in the OpenAPI description; the design
+of the product tree search is in
+[product_tree_search_spec.md](product_tree_search_spec.md).
+
+Paging, sorting and filtering run in the database (`LIMIT`/`OFFSET`,
+`ORDER BY`, `WHERE`) for performance. v1 returns all authorized advisories, so
+every request reads and transfers all of them, and the cost grows with the
+data set. v2 reads and transfers only the requested page, and the list queries
+select only the scalar list columns, not the large `csaf` document. `size=-1`
+returns all entries at once, like v1.
+
+#### Filter expression
+
+The `expression` is the same JSON filter as in v1: an `Operator` (`selector`,
+`operatorType`, `value`, `valueType`) or a combination of such conditions with
+`And`/`Or`. Operators: `Equal`, `NotEqual`, `Greater`, `GreaterOrEqual`, `Less`,
+`LessOrEqual` and `ContainsIgnoreCase`. The visibility of advisories for the
+user's roles is added to the same SQL statement.
+
+The difference to v1: v1 compiles every selector to a JSON path on the CSAF
+document (`jsonb_path_exists`), which reads every document and is slow on large
+data sets. v2 accepts **only selectors that are backed by a column**; any other
+selector is rejected with `400`. v1 stays unchanged.
+
+#### Searchable fields
+
+| Group           | Selectors                                                                                                                                                                                                      |
+|-----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Workflow        | `owner`, `workflowState`, `lastUpdated`, `lastUpdatedBy`, `createdAt`                                                                                                                                          |
+| Document        | `csaf.document.` + `tracking.id`, `title`, `category`, `csaf_version`, `tracking.version`, `tracking.status`, `distribution.tlp.label`, `publisher.name`, `tracking.current_release_date`, `tracking.initial_release_date` |
+| Lists           | `csaf.document.tracking.aliases`, `csaf.vulnerabilities.cve`, `csaf.vulnerabilities.ids.text` (an advisory matches if any element matches)                                                                     |
+| Numbers         | `cvssV2Score`, `cvssV3Score`, `cvssV4Score` (highest base score of all vulnerabilities, CSAF 2.0 `scores` or 2.1 `metrics`), `critical` (v4, else v3, else v2), `revisionHistoryLength`; `valueType` `Decimal` |
+| Product tree    | `csaf.product_tree.` + `product_id`, `product_name`, `cpe`, `purl`, `serial_number`, `model_number`, `sku`, `sbom_url`, `hash_filename`, `hash_value`, `group_id`, `branch_name`, `vendor`, `branch_product_name`, `branch_product_version` |
+
+Date-times are ISO-8601 with offset and compared as instants. An advisory
+without a value (e.g. without CVSS score) never matches a filter on it.
+`sort` accepts the workflow, document and number fields above (default
+`lastUpdated,desc`; empty values sort last).
+
+#### Product tree
+
+The `product_tree` is optional and its `branches` are recursive; a product is
+in `branches[].product`, `full_product_names[]` or `product_paths[]` (CSAF 2.0:
+`relationships[]`). A fixed JSON path can therefore not reach every product,
+and a `**` path cannot use an index. The product tree selectors are thus **flat
+names, not paths into the tree**: each one stands for the values at any depth
+and in all three places, e.g. `product_name` is the name of a product (not of a
+branch), `branch_name` the names of all branches, and `vendor`,
+`branch_product_name`, `branch_product_version` the branch names of that
+category. CSAF 2.0 and 2.1 are both covered (`purl` / `purls[]`). Not
+searchable: `x_generic_uris`, `x_extensions`, the hash algorithm.
+
+Example, all advisories that contain the serial number `12345`:
+
+```json
+{ "type": "Operator", "selector": ["csaf", "product_tree", "serial_number"],
+  "value": "12345", "valueType": "Text", "operatorType": "Equal" }
+```
+
+#### Implementation
+
+- Flyway migration `V1` and `V2__product_tree_search.sql` add the search
+  fields as `GENERATED ALWAYS ... STORED` columns of `advisories`, computed
+  from the `jsonb` copy of the document. The database keeps them consistent for
+  every write (application, import, SQL), so no Java preprocessing or backfill
+  is needed. List values are `text[]` columns, the product tree values are
+  filled with `lax` JSON paths (`**` for any depth) and de-duplicated.
+- Each `text[]` column has a GIN index. `Equal` compiles to
+  `column @> ARRAY[value]` and uses the index (measured: 0.07 ms instead of
+  250 ms for a sequential scan with 30,000 advisories). The other operators
+  (`ContainsIgnoreCase`, comparisons, `NotEqual`) work on the unnested array
+  and do not use an index.
+- `CsafSelectorColumn` maps selector to column;
+  `StrictSqlExpressionCompiler` (v2) compiles only mapped selectors,
+  `LenientSqlExpressionCompiler` (v1) compiles every selector to a JSON path.
+  All values are bound parameters.
+
+#### Limitations
+
+- Each condition is evaluated on its own: `product_id = A AND product_name = B`
+  also matches an advisory in which A and B are different products. Matching
+  several properties of one product would need grouped filters or a table with
+  one row per product.
+- Every generated column is recomputed on every update of an advisory, and each
+  GIN index is maintained on every write. For the largest advisory in the
+  development data (59 MB) the product tree columns add about 35 to 45 % to the
+  database time of a save.
+- Adding the columns rewrites the table once (about 4 minutes of extraction for
+  30,000 advisories, plus table write and index build). To be re-measured on
+  production data before release.
 
 ### Exports
 
@@ -942,6 +1066,31 @@ fieldName in the objects is used to specify the concrete value.
   the CSAF document
 - There _should_ be housekeeping to get rid of dangling comments
 
+### Replace CouchDB by PostgreSQL
+
+#### Problem with CouchDB
+
+The Mango query language of CouchDB does not support joins or transactions.
+Advisory, audit trail entry and version snapshot could not be written
+atomically, and filtering and sorting large lists was limited.
+
+#### Decision for PostgreSQL
+
+PostgreSQL is used. The CSAF document stays one JSON value (stored as text and
+as `jsonb` copy, see [Persistent storage](#persistent-storage)); everything that
+is naturally relational is normalized. Filters are compiled to SQL. Values that
+are searched or sorted by are generated columns with indexes (see
+[Search](#search-api-v2)).
+
+#### Consequences of PostgreSQL
+
+- Multi-step writes are transactional.
+- The schema must be changed by Flyway migrations; a released migration must not
+  be edited.
+- Existing CouchDB data is moved once with the external
+  `cms-db-migration-tool`.
+- Search fields for API v2 need a migration, a column and an index each.
+
 ## 10 Quality Requirements
 
 ### Coverage
@@ -964,15 +1113,21 @@ the main branch
 
 ## 11 Risks and Technical Debts
 
-### Document size limit is 8MB
+### Size of large documents
 
-At the current stage each document is stored as a single document in the
-database. At the moment CouchDB has a limit of 8MB per document. Since the
-current focus is the development of a user-friendly
-[editor](https://github.com/secvisogram/secvisogram) for CSAF documents this
-should be enough.
+Each CSAF document is stored as a single value in the database (twice: as text
+in `csaf` and as `jsonb` in `csaf_jsonb`, both lz4 compressed, see
+[Persistent storage](#persistent-storage)). The former CouchDB limit of 8 MB per
+document no longer applies; the largest advisory in the development data is
+59 MB. Such documents are expensive to save, because the generated search
+columns are recomputed on every update (see [Search](#search-api-v2)). The save
+time of large advisories should be measured after each new search column.
 
-In the future the documents can be split up to remove this restriction.
-This will also require a change to the API.
+### Search conditions on one product
+
+The filters of API v2 evaluate each condition on its own, so they cannot
+require that several properties belong to the same product of the
+`product_tree`. If this becomes necessary, a table with one row per product is
+needed.
 
 ## 12 Glossary

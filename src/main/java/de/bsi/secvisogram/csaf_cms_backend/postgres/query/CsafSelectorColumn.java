@@ -36,5 +36,27 @@ record CsafSelectorColumn(String column, Kind kind) {
                     new CsafSelectorColumn("initial_release_date", Kind.TIMESTAMP)),
             Map.entry("document.tracking.aliases", new CsafSelectorColumn("aliases", Kind.TEXT_ARRAY)),
             Map.entry("vulnerabilities.cve", new CsafSelectorColumn("cves", Kind.TEXT_ARRAY)),
-            Map.entry("vulnerabilities.ids.text", new CsafSelectorColumn("vul_ids", Kind.TEXT_ARRAY)));
+            Map.entry("vulnerabilities.ids.text", new CsafSelectorColumn("vul_ids", Kind.TEXT_ARRAY)),
+            // product_tree: flat names, not paths into the tree. The branches are recursive and a product is in
+            // branches[].product, full_product_names[] or product_paths[], so the column holds the values of all
+            // places at any depth. See documents/product_tree_search_spec.md
+            Map.entry("product_tree.product_id", new CsafSelectorColumn("product_ids", Kind.TEXT_ARRAY)),
+            Map.entry("product_tree.product_name", new CsafSelectorColumn("product_names", Kind.TEXT_ARRAY)),
+            Map.entry("product_tree.cpe", new CsafSelectorColumn("product_cpes", Kind.TEXT_ARRAY)),
+            Map.entry("product_tree.purl", new CsafSelectorColumn("product_purls", Kind.TEXT_ARRAY)),
+            Map.entry("product_tree.serial_number",
+                    new CsafSelectorColumn("product_serial_numbers", Kind.TEXT_ARRAY)),
+            Map.entry("product_tree.model_number", new CsafSelectorColumn("product_model_numbers", Kind.TEXT_ARRAY)),
+            Map.entry("product_tree.sku", new CsafSelectorColumn("product_skus", Kind.TEXT_ARRAY)),
+            Map.entry("product_tree.sbom_url", new CsafSelectorColumn("product_sbom_urls", Kind.TEXT_ARRAY)),
+            Map.entry("product_tree.hash_filename",
+                    new CsafSelectorColumn("product_hash_filenames", Kind.TEXT_ARRAY)),
+            Map.entry("product_tree.hash_value", new CsafSelectorColumn("product_hash_values", Kind.TEXT_ARRAY)),
+            Map.entry("product_tree.group_id", new CsafSelectorColumn("product_group_ids", Kind.TEXT_ARRAY)),
+            Map.entry("product_tree.branch_name", new CsafSelectorColumn("branch_names", Kind.TEXT_ARRAY)),
+            Map.entry("product_tree.vendor", new CsafSelectorColumn("branch_vendors", Kind.TEXT_ARRAY)),
+            Map.entry("product_tree.branch_product_name",
+                    new CsafSelectorColumn("branch_product_names", Kind.TEXT_ARRAY)),
+            Map.entry("product_tree.branch_product_version",
+                    new CsafSelectorColumn("branch_product_versions", Kind.TEXT_ARRAY)));
 }
