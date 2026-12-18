@@ -1,0 +1,14 @@
+{
+  "name": "csaf-html-template-bundle",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "esbuild html-template-adapter.mjs --bundle --platform=neutral --format=esm --outfile=../target/classes/de/bsi/secvisogram/csaf_cms_backend/mustache/html-template-bundle.mjs"
+  },
+  "dependencies": {
+    "@secvisogram/html-template": "1.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

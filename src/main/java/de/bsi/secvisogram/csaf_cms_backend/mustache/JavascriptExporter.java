@@ -18,78 +18,78 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.util.FileSystemUtils;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Create Html String from a mustache template file and Json Input File
+ * Render CSAF advisory HTML using the version-aware Secvisogram html-template package.
  */
 @Service
 public class JavascriptExporter {
 
     private static final Logger LOG = LoggerFactory.getLogger(JavascriptExporter.class);
+    private static final String RENDERER_BUNDLE = "html-template-bundle.mjs";
 
     @org.springframework.beans.factory.annotation.Value("${csaf.document.templates.companyLogoPath}")
     private String companyLogoPath;
 
     /**
-     * Create an HTML export from the provided advisory document (as JSON)
+     * Create an HTML export from the provided advisory document.
+     * CSAF 2.1 documents use the 2.1 renderer; other or missing version values use 2.0.
      *
-     * @param advisoryJson the advisory that should be exported (in JSON format)
-     * @return the HTML document as a String
-     * @throws IOException on any error regarding disk write/read
+     * @param advisoryJson the advisory document as JSON
+     * @return the rendered HTML document
+     * @throws IOException if the JSON cannot be read or the renderer fails
      */
     public String createHtml(@Nonnull final String advisoryJson) throws IOException {
-
-        // DocumentEntity.mjs is imported from Script.mjs
-        // It has to bbe available in the Context WorkingDirectory
-        final String documentEntityScript = "DocumentEntity.mjs";
-        final Path tempDir = Files.createTempDirectory("mustache");
-        LOG.info("Creating temporary directory: {}", tempDir.toFile().getAbsolutePath());
-        final Path tempDocFile = tempDir.resolve(documentEntityScript);
-        LOG.info("Creating temporary doc file: {}", tempDocFile.toFile().getAbsolutePath());
-
-        try (final InputStream in = JavascriptExporter.class.getResourceAsStream(documentEntityScript)) {
-            Files.write(tempDocFile, in.readAllBytes());
-        }
-        try (var jsContext = Context.newBuilder("js")
-                .allowExperimentalOptions(true)
-                .allowIO(IOAccess.ALL)
-                .option("js.esm-eval-returns-exports", "true")
-                .currentWorkingDirectory(tempDir)
-                .build()) {
-
-            try (final InputStream templateResource = JavascriptExporter.class.getResourceAsStream("Template.html");
-                 final InputStream mustacheResource = JavascriptExporter.class.getResourceAsStream("mustache.min.js");
-                 final InputStream scriptResource = JavascriptExporter.class.getResourceAsStream("Script.mjs")) {
-                final var template = new String(templateResource.readAllBytes(), StandardCharsets.UTF_8);
-                final var mustacheSource = Source.newBuilder("js", this.createResourceReader(mustacheResource), "mustache.js")
-                        .build();
-                jsContext.eval(mustacheSource);
-                final var scriptSource = Source.newBuilder("js", createResourceReader(scriptResource), "Script.mjs")
-                        .mimeType("application/javascript+module")
-                        .build();
-                final Value scriptResult = jsContext.eval(scriptSource);
-                final Value renderFunction = scriptResult.getMember("renderWithMustache");
-                final Object result = renderFunction.execute(template, advisoryJson, createLogoJson());
-                return result.toString();
-            } finally {
-                try {
-                    LOG.info("Delete temporary directory: {}", tempDir.toFile().getAbsolutePath());
-                    FileSystemUtils.deleteRecursively(tempDir);
-                } catch (IOException ex) {
-                    LOG.warn("Failed to delete temporary directory: {}", tempDir.toFile().getAbsolutePath(), ex);
+        JsonNode advisory = new JsonMapper().readTree(advisoryJson);
+        JsonNode csafVersion = advisory.path("document").path("csaf_version");
+        boolean isCsaf21 = csafVersion.isString() && "2.1".equals(csafVersion.asString());
+        String logoJson = createLogoJson();
+        Path tempDir = Files.createTempDirectory("csaf-html-template");
+        try {
+            LOG.debug("Created CSAF HTML renderer directory: {}", tempDir);
+            copyResource(RENDERER_BUNDLE, tempDir.resolve(RENDERER_BUNDLE));
+            try (Context jsContext = Context.newBuilder("js")
+                    .allowExperimentalOptions(true)
+                    .allowIO(IOAccess.ALL)
+                    .option("js.esm-eval-returns-exports", "true")
+                    .currentWorkingDirectory(tempDir)
+                    .build()) {
+                try (InputStream bundleResource = Files.newInputStream(tempDir.resolve(RENDERER_BUNDLE));
+                     Reader bundleReader = new InputStreamReader(bundleResource, StandardCharsets.UTF_8)) {
+                    Value exports = jsContext.eval(Source.newBuilder("js", bundleReader, RENDERER_BUNDLE)
+                            .mimeType("application/javascript+module")
+                            .build());
+                    Value renderFunction = exports.getMember("renderCsafHtml");
+                    Object rendered = renderFunction.execute(advisoryJson, logoJson);
+                    return rendered.toString();
                 }
+            }
+        } catch (RuntimeException e) {
+            LOG.error("Could not render CSAF {} HTML export", isCsaf21 ? "2.1" : "2.0", e);
+            throw new IOException("Could not render CSAF " + (isCsaf21 ? "2.1" : "2.0") + " HTML export", e);
+        } finally {
+            try {
+                FileSystemUtils.deleteRecursively(tempDir);
+            } catch (IOException e) {
+                LOG.warn("Could not delete temporary CSAF HTML renderer directory: {}", tempDir, e);
             }
         }
     }
 
-    private Reader createResourceReader(@Nonnull final InputStream input) {
-        return new InputStreamReader(input, StandardCharsets.UTF_8);
+    private static void copyResource(@Nonnull final String resourceName, @Nonnull final Path target) throws IOException {
+        try (InputStream resource = JavascriptExporter.class.getResourceAsStream(resourceName)) {
+            if (resource == null) {
+                throw new IOException("Missing CSAF HTML renderer resource: " + resourceName);
+            }
+            Files.copy(resource, target);
+        }
     }
 
     private String createLogoJson() throws IOException {
-        if (this.companyLogoPath == null || "".equals(this.companyLogoPath)) {
+        if (this.companyLogoPath == null || this.companyLogoPath.isBlank()) {
             LOG.info("The company logo path was not set, export result will not contain a logo.");
             return null;
         }
