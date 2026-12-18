@@ -71,37 +71,74 @@ public class AdvisoryV2Controller {
     @Parameter(name = "sort", in = ParameterIn.QUERY,
             array = @ArraySchema(schema = @Schema(type = "string", example = "title,asc")),
             description = """
-                    Sort criteria, repeatable: field or field,asc or field,desc. Fields: workflowState, owner,
-                    lastUpdated, lastUpdatedBy, createdAt, trackingId, title, currentReleaseDate, trackingVersion (text order),
-                    trackingStatus, category, csafVersion, tlp, initialReleaseDate, publisherName,
-                    revisionHistoryLength, cvssV2Score, cvssV3Score, cvssV4Score, critical (the highest CVSS v4
-                    score, else v3, else v2).
-                    The CVSS fields are the highest base score over all vulnerabilities. Empty values sort last.
-                    Blank values are ignored.
-                    Default: lastUpdated,desc. Text fields sort by the collation of the database (e.g. under C or
-                    POSIX upper case comes before lower case).""")
+                    Sort criteria, repeatable: `field`, `field,asc` or `field,desc`. Default: `lastUpdated,desc`.
+
+                    **Fields**
+                    - Workflow: `workflowState`, `owner`, `lastUpdated`, `lastUpdatedBy`, `createdAt`
+                    - Document: `trackingId`, `title`, `currentReleaseDate`, `initialReleaseDate`,
+                      `trackingVersion` (text order), `trackingStatus`, `category`, `csafVersion`, `tlp`,
+                      `publisherName`, `revisionHistoryLength`
+                    - CVSS: `cvssV2Score`, `cvssV3Score`, `cvssV4Score`,
+                      `critical` (the highest CVSS v4 score, else v3, else v2)
+
+                    **Notes**
+                    - The CVSS fields are the highest base score over all vulnerabilities.
+                    - Empty values sort last. Blank values are ignored.
+                    - Text fields sort by the collation of the database (e.g. under C or POSIX upper case comes
+                      before lower case).""")
     public ResponseEntity<?> listAdvisoryPage(
             @RequestParam(required = false)
             @Parameter(in = ParameterIn.QUERY, name = "expression",
                     description = """
-                            The filter expression in JSON format, as for GET /api/v1/advisories, but only on these
-                            selectors with valueType 'Text': ["owner"], ["workflowState"], ["lastUpdated"],
-                            ["lastUpdatedBy"], ["createdAt"], ["csaf","document","tracking","id"], ["csaf","document","title"],
-                            ["csaf","document","tracking","current_release_date"],
-                            ["csaf","document","tracking","initial_release_date"],
-                            ["csaf","document","tracking","version"], ["csaf","document","tracking","status"],
-                            ["csaf","document","category"], ["csaf","document","csaf_version"],
-                            ["csaf","document","distribution","tlp","label"],
-                            ["csaf","document","publisher","name"],
-                            ["csaf","document","tracking","aliases"], ["csaf","vulnerabilities","cve"],
-                            ["csaf","vulnerabilities","ids","text"]. Date-times (lastUpdated, createdAt,
-                            current_release_date, initial_release_date) are ISO-8601 with offset and compared as
-                            instants. On the array fields (aliases, cve, ids text) an advisory matches if any
-                            element matches. Numbers, with valueType 'Decimal' and no ContainsIgnoreCase:
-                            ["cvssV2Score"], ["cvssV3Score"], ["cvssV4Score"] (the highest base score over all
-                            vulnerabilities, from CSAF 2.0 scores or CSAF 2.1 metrics), ["critical"] (cvssV4Score,
-                            else cvssV3Score, else cvssV2Score) and ["revisionHistoryLength"]. An advisory without
-                            such a value never matches.""",
+                            The filter expression in JSON format, as for GET /api/v1/advisories, but only on the
+                            selectors below.
+
+                            Example: `{ "type" : "Operator", "selector" : [ "csaf", "product_tree", "serial_number" ],
+                            "value" : "12345", "valueType" : "Text", "operatorType" : "Equal" }`
+
+                            **Text selectors** (valueType `Text`)
+                            - Workflow: `["owner"]`, `["workflowState"]`, `["lastUpdated"]`, `["lastUpdatedBy"]`,
+                              `["createdAt"]`
+                            - Document: `["csaf","document","tracking","id"]`, `["csaf","document","title"]`,
+                              `["csaf","document","tracking","current_release_date"]`,
+                              `["csaf","document","tracking","initial_release_date"]`,
+                              `["csaf","document","tracking","version"]`, `["csaf","document","tracking","status"]`,
+                              `["csaf","document","tracking","aliases"]`, `["csaf","document","category"]`,
+                              `["csaf","document","csaf_version"]`, `["csaf","document","distribution","tlp","label"]`,
+                              `["csaf","document","publisher","name"]`
+                            - Vulnerabilities: `["csaf","vulnerabilities","cve"]`,
+                              `["csaf","vulnerabilities","ids","text"]`
+                            - Product tree: `["csaf","product_tree", X]`, where X is one of the names below.
+                              The selector is a flat name, not a path into the tree. It looks at the properties of
+                              the product_tree at any depth of the recursive branches and in branches[].product,
+                              full_product_names[] and product_paths[] (CSAF 2.0: relationships[]).
+                              - `product_id`
+                              - `product_name` (the name of a product, not of a branch)
+                              - `cpe`
+                              - `purl` (purls[] in CSAF 2.1, purl in 2.0)
+                              - `serial_number`, `model_number`, `sku`, `sbom_url`
+                              - `hash_filename`, `hash_value` (the hash algorithm is not searchable)
+                              - `group_id` (of product_groups[])
+                              - `branch_name` (the names of all branches, whatever the category)
+                              - `vendor`, `branch_product_name`, `branch_product_version` (the names of the branches
+                                of the category vendor, product_name or product_version)
+                              - `x_generic_uris` and `x_extensions` are not searchable.
+
+                            **Number selectors** (valueType `Decimal`, no ContainsIgnoreCase)
+                            - `["cvssV2Score"]`, `["cvssV3Score"]`, `["cvssV4Score"]`: the highest base score over all
+                              vulnerabilities, from CSAF 2.0 scores or CSAF 2.1 metrics
+                            - `["critical"]`: cvssV4Score, else cvssV3Score, else cvssV2Score
+                            - `["revisionHistoryLength"]`
+
+                            **Notes**
+                            - Each condition is evaluated on its own: product_id = A AND product_name = B also
+                              matches an advisory in which A and B are different products.
+                            - Equal uses an index, the other operators do not.
+                            - Date-times (lastUpdated, createdAt, current_release_date, initial_release_date) are
+                              ISO-8601 with offset and compared as instants.
+                            - On the array fields (aliases, cve, ids text and the product_tree fields) an advisory
+                              matches if any element matches.
+                            - An advisory without a value for a number selector never matches.""",
                     schema = @Schema(type = "string", format = "json"))
             String expression,
             @RequestParam(defaultValue = "0")
