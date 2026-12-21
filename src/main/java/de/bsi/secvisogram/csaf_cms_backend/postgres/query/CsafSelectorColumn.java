@@ -12,7 +12,7 @@ import java.util.Map;
 record CsafSelectorColumn(String column, Kind kind) {
 
     /** How the value of the column is compared. */
-    enum Kind { TEXT, TIMESTAMP, TEXT_ARRAY }
+    enum Kind { TEXT, TIMESTAMP, TEXT_ARRAY, TIMESTAMP_ARRAY }
 
     /**
      * CSAF selectors (without the optional leading {@code csaf}) that {@code advisories} also stores in a column, which
@@ -30,6 +30,15 @@ record CsafSelectorColumn(String column, Kind kind) {
             Map.entry("document.csaf_version", new CsafSelectorColumn("csaf_version", Kind.TEXT)),
             Map.entry("document.distribution.tlp.label", new CsafSelectorColumn("tlp", Kind.TEXT)),
             Map.entry("document.publisher.name", new CsafSelectorColumn("publisher_name", Kind.TEXT)),
+            Map.entry("document.publisher.category", new CsafSelectorColumn("publisher_category", Kind.TEXT)),
+            Map.entry("document.publisher.namespace", new CsafSelectorColumn("publisher_namespace", Kind.TEXT)),
+            // the selectors of the revision history have no [] (like vulnerabilities.ids.text): any revision matches
+            Map.entry("document.tracking.revision_history.date",
+                    new CsafSelectorColumn("revision_dates", Kind.TIMESTAMP_ARRAY)),
+            Map.entry("document.tracking.revision_history.number",
+                    new CsafSelectorColumn("revision_numbers", Kind.TEXT_ARRAY)),
+            Map.entry("document.tracking.revision_history.summary",
+                    new CsafSelectorColumn("revision_summaries", Kind.TEXT_ARRAY)),
             Map.entry("document.tracking.current_release_date",
                     new CsafSelectorColumn("current_release_date", Kind.TIMESTAMP)),
             Map.entry("document.tracking.initial_release_date",
