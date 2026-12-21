@@ -20,5 +20,6 @@ public enum CsafExceptionKey {
     ImportVersioningTypeMismatch,
     AdvisoryNotPublished,
     TrackingIdAlreadyAssigned,
-    CsafHasWrongRevision;
+    CsafHasWrongRevision,
+    InvalidVersionReference;
 }

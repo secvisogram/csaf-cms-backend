@@ -1,8 +1,10 @@
 package de.bsi.secvisogram.csaf_cms_backend.rest;
 
 import de.bsi.secvisogram.csaf_cms_backend.SecvisogramApplication;
+import de.bsi.secvisogram.csaf_cms_backend.db.DatabaseException;
 import de.bsi.secvisogram.csaf_cms_backend.exception.CsafException;
 import de.bsi.secvisogram.csaf_cms_backend.rest.error.ApiError;
+import de.bsi.secvisogram.csaf_cms_backend.rest.response.AdvisoryDiffResponse;
 import de.bsi.secvisogram.csaf_cms_backend.rest.response.AdvisoryPageResponse;
 import de.bsi.secvisogram.csaf_cms_backend.rest.response.AdvisoryResponse;
 import de.bsi.secvisogram.csaf_cms_backend.rest.response.AdvisoryVersionInformationResponse;
@@ -32,8 +34,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Version 2 of the advisory list: paged, sorted, and filtered only on fields stored as columns. Also reads the stored
- * versions of an advisory.
+ * Version 2 of the advisory list: paged, sorted, and filtered only on fields stored as columns. Also reads and
+ * compares the stored versions of an advisory.
  */
 @RestController
 @RequestMapping(SecvisogramApplication.BASE_ROUTE_V2 + "advisories")
@@ -205,6 +207,62 @@ public class AdvisoryV2Controller {
             return ResponseEntity.ok(advisoryService.getAdvisoryVersion(versionId));
         } catch (CsafException ex) {
             return ResponseEntity.status(ex.getRecommendedHttpState()).body(new ApiError(ex.getMessage()));
+        }
+    }
+
+    /**
+     * The differences between two versions of an advisory.
+     *
+     * @param advisoryId the ID of the advisory
+     * @param from       the ID of a stored version or 'current'
+     * @param to         the ID of a stored version or 'current'
+     * @return the differences between the CSAF documents
+     */
+    @GetMapping("/{advisoryId}/diff")
+    @Operation(
+            summary = "Get all differences between two versions of an advisory.",
+            tags = {"Advisory"},
+            description = "Compares the CSAF documents of two stored versions of an advisory, or of a stored version"
+                    + " and the current one. The result is a JSON Patch (RFC 6902) that leads from one version to the"
+                    + " other, extended by the old values. The user must be allowed to view both versions."
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "The differences.",
+                content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                        schema = @Schema(implementation = AdvisoryDiffResponse.class))),
+        @ApiResponse(responseCode = "400",
+                description = "Invalid version (with this body), invalid advisory ID, or from is missing.",
+                content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                        schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "401",
+                description = "The user may not view one of the versions (with this body), or is not logged in.",
+                content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                        schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "403", description = "The user has none of the roles that may read advisories."),
+        @ApiResponse(responseCode = "404", description = "Advisory not found, or it has no such version.",
+                content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                        schema = @Schema(implementation = ApiError.class)))
+    })
+    public ResponseEntity<?> diffAdvisoryVersions(
+            @PathVariable
+            @Parameter(in = ParameterIn.PATH, description = "The ID of the advisory.")
+            UUID advisoryId,
+            @RequestParam
+            @Parameter(description = "The version the changes start from: the ID of a stored version, from the list of"
+                    + " versions, or 'current'.", example = "0b7a3c5e-6f0e-4d53-9a52-0a3f6f1f7f11")
+            String from,
+            @RequestParam(defaultValue = AdvisoryService.CURRENT_VERSION)
+            @Parameter(description = "The version the changes lead to: the ID of a stored version or 'current'.")
+            String to
+    ) {
+        LOG.debug("diffAdvisoryVersions");
+        try {
+            return ResponseEntity.ok(advisoryService.getAdvisoryDiff(advisoryId, from, to));
+        } catch (CsafException ex) {
+            return ResponseEntity.status(ex.getRecommendedHttpState()).body(new ApiError(ex.getMessage()));
+        } catch (DatabaseException ex) {
+            LOG.error("Error reading advisory {}", advisoryId, ex);
+            return ResponseEntity.internalServerError().build();
         }
     }
 }
