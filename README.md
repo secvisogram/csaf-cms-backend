@@ -88,6 +88,20 @@ at every publish, and also on every advisory update, so a later TLP change is ke
 at the first publish, and never updated again), or `never` (auto-generation is skipped entirely).
 See **.env.example** for an example configuration.
 
+### Vulnerability IDs
+
+The format of the document-local vulnerability IDs (`/vulnerabilities[]/id`, CSAF 2.1 `dl_vuln_id`) is
+`VULN-[<infix>-]<counter>`, e.g. `VULN-0001` or `VULN-CVE-2000-0001`. The IDs are suggested by the frontend; the
+backend only provides the configuration via `GET /api/v1/configuration` (see Swagger UI).
+
+| Variable | Default | Allowed values |
+|---|---|---|
+| `CSAF_VULNID_INFIX` | *(empty, no infix)* | Empty or segments of `0-9A-Za-z._` separated by single `-`, i.e. matching `^[0-9A-Za-z._]+(-[0-9A-Za-z._]+)*$` (e.g. `CVE-2000`; not `-A`, `A-`, `A--B`, `A B`) |
+| `CSAF_VULNID_DIGITS` | `4` | Integer from 1 to 18: number of digits of the zero padded counter |
+
+An invalid value is logged as an error and replaced by the default (no infix, 4 digits); the backend still starts. Every valid configuration yields IDs matching
+`^VULN-[0-9A-Za-z._-]+$` with at least 6 characters.
+
 ### Management of engine data
 
 When creating or updating an advisory, the information for `document/tracking/engine` is updated.

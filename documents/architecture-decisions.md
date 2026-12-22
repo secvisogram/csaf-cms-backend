@@ -23,6 +23,13 @@ This includes:
   - Provide a customisable template for the export  
   - The template should provide at least the company logo as a configuration option
 
+The CSAF 2.1 draft extends these requirements in
+[Conformance Clause 6: CSAF Content Management System](https://docs.oasis-open.org/csaf/csaf/v2.1/csd01/csaf-v2.1-csd01.html#conformance-clause-6-csaf-content-management-system).
+The following functions are covered so far:
+
+- option to suggest an ID (`dl_vuln_id`) for a vulnerability based on the
+  given configuration (see [Vulnerability ID Suggestion](#vulnerability-id-suggestion))
+
 Additional features and requirements are:
 
 - Provide workflow functionality for the CSAF documents with states like
@@ -636,6 +643,64 @@ A user of this system should be able to download prefilled CSAF documents as
 templates for new CSAF documents. This first implementation will use a folder
 to store all available templates. All JSON documents in this folder will be
 available as a template. An API will list all available templates to the user.
+
+### Frontend Configuration
+
+The frontend (csaf-cms-frontend and, through it, the Secvisogram editor) has to
+behave according to settings that are owned by the backend, e.g. the format of
+vulnerability IDs. It must not duplicate these settings.
+
+Decision:
+
+- The backend provides **one** endpoint, `GET /api/v1/configuration`, that
+  returns all backend settings relevant for the frontend, grouped by topic
+  (currently `vulnId`). `GET /api/v1/about` keeps returning only the version.
+- The response is an explicit **allowlist** (`FrontendConfigurationResponse`).
+  The internal configuration is never serialized directly. A setting is only
+  added if
+  1. the frontend changes its UI or validation depending on it,
+  2. it is neither a secret nor an infrastructure detail (database, OIDC,
+     auto-publish, validator URL, paths) and
+  3. it may be seen by every authenticated user.
+- The values are validated in the backend. The endpoint returns the effective
+  values, so the frontend never has to handle invalid configuration.
+- New settings extend the response in a backward compatible way (new fields or
+  groups).
+
+### Vulnerability ID Suggestion
+
+CSAF 2.1 Conformance Clause 6 requires an "option to suggest an ID for a
+vulnerability based on the given configuration". The "ID for a vulnerability"
+is the document-local vulnerability ID `dl_vuln_id`.
+
+Rules from the specification:
+
+- Format (3.1.5): `^VULN-[0-9A-Za-z._-]+$`, at least 6 characters,
+  e.g. `VULN-0001`
+- Uniqueness (3.2.4.6): the value has to be unique among all vulnerabilities
+  **of the same document**.
+
+Concept:
+
+- The backend does not generate vulnerability IDs. The frontend (Secvisogram
+  editor) suggests the ID; the backend only provides the configuration via the
+  [frontend configuration](#frontend-configuration).
+- The ID is `VULN-` + optional `<infix>-` + counter, e.g. `VULN-0001` or
+  `VULN-CVE-2000-0001`. The counter is per document, so no global counter or
+  additional persistence is needed.
+
+Configuration: an optional infix (default: none) and the number of counter
+digits (default: 4, allowed: 1 to 18), set by `csaf.vulnid.infix` and
+`csaf.vulnid.digits` (allowed values and variables: see
+[README](../README.md#vulnerability-ids)).
+
+The ID suggested by the frontend is `VULN-` + (`<infix>-` if set) + counter.
+With the allowed values it always matches `^VULN-[0-9A-Za-z._-]+$` and has at
+least 6 characters (`VULN-` has 5 characters plus at least one digit), so the
+configuration cannot break the validation against the schema.
+
+- The backend validates the values at startup. An invalid value does not prevent
+  the startup: it is logged as an error and replaced by the default.
 
 ### Advisory Workflow
 

@@ -1,8 +1,9 @@
 package de.bsi.secvisogram.csaf_cms_backend;
 
 import de.bsi.secvisogram.csaf_cms_backend.config.CsafConfiguration;
-import jakarta.annotation.PostConstruct;
+import de.bsi.secvisogram.csaf_cms_backend.config.VulnIdConfiguration;
 import de.bsi.secvisogram.csaf_cms_backend.service.AdvisoryService;
+import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,9 @@ public class PostConstructActions {
     @Autowired
     private AdvisoryService advisoryService;
 
+    @Autowired
+    private VulnIdConfiguration vulnIdConfiguration;
+
     @PostConstruct
     private void postConstruct() {
         checkConfiguration();
@@ -63,6 +67,8 @@ public class PostConstructActions {
         LOG.info("Creates an Html Reference on Publish:  {}.", configuration.getWorkflow().isCreateHtmlReference());
         LOG.info("csaf.trackingid.assignment.phase is configured to {}.", advisoryService.getTrackingIdAssignmentPhase());
         LOG.info("csaf.references.regeneration is configured to {}.", advisoryService.getSelfRefRegenerationMode());
+        LOG.info("csaf.vulnid.infix is configured to '{}' (empty = no infix).", vulnIdConfiguration.getInfix());
+        LOG.info("csaf.vulnid.digits is configured to {}.", vulnIdConfiguration.getDigits());
 
         LOG.info(CONFIG_LOG_SEPARATOR);
     }
