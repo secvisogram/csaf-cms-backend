@@ -83,6 +83,7 @@ final class StrictSqlExpressionCompiler extends SqlExpressionCompiler {
             case TEXT -> columnComparison(column.column(), expression);
             case TIMESTAMP -> timestampComparison(name, column.column(), expression);
             case TEXT_ARRAY -> arrayComparison(column.column(), expression);
+            case TIMESTAMP_ARRAY -> timestampArrayComparison(name, column.column(), expression);
         };
     }
 
@@ -107,18 +108,31 @@ final class StrictSqlExpressionCompiler extends SqlExpressionCompiler {
 
     /** Compares a timestamp column with an ISO-8601 date-time with offset; anything else throws. */
     private String timestampComparison(String name, String column, OperatorExpression expression) {
+        return columnComparison(column, expression, bindText(parseInstant(name, expression)));
+    }
+
+    /** The value of the expression as an instant; ContainsIgnoreCase and anything but an ISO-8601 date-time throw. */
+    private static Instant parseInstant(String name, OperatorExpression expression) {
         if (expression.getOperatorType() == TypeOfOperator.ContainsIgnoreCase) {
             throw new UnsupportedFilterException("ContainsIgnoreCase is not supported on the timestamp " + name);
         }
         String value = expression.getValue();
-        Instant instant;
         try {
-            instant = OffsetDateTime.parse(value == null ? "" : value).toInstant();
+            return OffsetDateTime.parse(value == null ? "" : value).toInstant();
         } catch (DateTimeParseException ex) {
             throw new UnsupportedFilterException(name + " needs an ISO-8601 date-time with offset, e.g. "
                     + "2024-01-31T00:00:00Z, not '" + value + "'");
         }
-        return columnComparison(column, expression, bindText(instant));
+    }
+
+    /** A document matches if any element of the timestamp array matches, compared as instants. */
+    private String timestampArrayComparison(String name, String column, OperatorExpression expression) {
+        Instant instant = parseInstant(name, expression);
+        if (expression.getOperatorType() == TypeOfOperator.Equal) {
+            return column + " @> ARRAY[CAST(" + bindText(instant) + " AS timestamptz)]";
+        }
+        return "EXISTS (SELECT 1 FROM unnest(" + column + ") AS e WHERE "
+                + columnComparison("e", expression, bindText(instant)) + ")";
     }
 
     /** A document matches if any element matches, like a JSON path over an array does. */

@@ -170,7 +170,7 @@ services:
       retries: 10
 
   backend-cms:
-    image: ghcr.io/secvisogram/csaf-cms-backend:2.0.0
+    image: ghcr.io/secvisogram/csaf-cms-backend:2.1.0
     env_file: ../.env
     environment:
       # Internal service names, only reachable from inside this container. The values in ../.env
@@ -215,7 +215,7 @@ services:
       retries: 10
 
   reverse-proxy:
-    image: nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+    image: nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
     restart: on-failure
     ports:
       - "80:80" 
