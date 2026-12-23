@@ -105,7 +105,12 @@ public class AdvisoryV2Controller {
                               `["csaf","document","tracking","version"]`, `["csaf","document","tracking","status"]`,
                               `["csaf","document","tracking","aliases"]`, `["csaf","document","category"]`,
                               `["csaf","document","csaf_version"]`, `["csaf","document","distribution","tlp","label"]`,
-                              `["csaf","document","publisher","name"]`
+                              `["csaf","document","publisher","name"]`,
+                              `["csaf","document","publisher","category"]`,
+                              `["csaf","document","publisher","namespace"]`
+                            - Revision history: `["csaf","document","tracking","revision_history","date"]`,
+                              `["csaf","document","tracking","revision_history","number"]`,
+                              `["csaf","document","tracking","revision_history","summary"]`
                             - Vulnerabilities: `["csaf","vulnerabilities","cve"]`,
                               `["csaf","vulnerabilities","ids","text"]`
                             - Product tree: `["csaf","product_tree", X]`, where X is one of the names below.
@@ -134,10 +139,12 @@ public class AdvisoryV2Controller {
                             - Each condition is evaluated on its own: product_id = A AND product_name = B also
                               matches an advisory in which A and B are different products.
                             - Equal uses an index, the other operators do not.
-                            - Date-times (lastUpdated, createdAt, current_release_date, initial_release_date) are
-                              ISO-8601 with offset and compared as instants.
-                            - On the array fields (aliases, cve, ids text and the product_tree fields) an advisory
-                              matches if any element matches.
+                            - Date-times (lastUpdated, createdAt, current_release_date, initial_release_date,
+                              revision_history date) are ISO-8601 with offset and compared as instants.
+                            - On the array fields (aliases, cve, ids text, the revision_history fields and the
+                              product_tree fields) an advisory matches if any element matches.
+                            - The revision_history fields are evaluated independently: date, number and summary
+                              conditions can match different revisions of the same advisory.
                             - An advisory without a value for a number selector never matches.""",
                     schema = @Schema(type = "string", format = "json"))
             String expression,
