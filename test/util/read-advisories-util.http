@@ -54,7 +54,7 @@ Authorization: Bearer {{accessToken}}
 
 ###
 
-# List all advisories whose "revision_history" "number" has  "0.0.1" (paged list v2).
+# List all advisories whose "revision_history" "number" has  "0.0.2" (paged list v2).
 < {%
     request.variables.set("expressionRevisonNumber", encodeURIComponent(JSON.stringify({
         type: "Operator",
