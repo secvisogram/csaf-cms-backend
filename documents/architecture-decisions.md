@@ -582,9 +582,7 @@ Logs changes in comments or answers
 `GET /api/v2/advisories` returns one page of the advisories the user may see
 (parameters `expression`, `sort`, `page`, `size`). It replaces the unpaged
 `GET /api/v1/advisories` for clients that need filtering and sorting on large
-data sets. Details of the parameters are in the OpenAPI description; the design
-of the product tree search is in
-[product_tree_search_spec.md](product_tree_search_spec.md).
+data sets. Details of the parameters are in the OpenAPI description.
 
 Paging, sorting and filtering run in the database (`LIMIT`/`OFFSET`,
 `ORDER BY`, `WHERE`) for performance. v1 returns all authorized advisories, so
