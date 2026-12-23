@@ -29,6 +29,9 @@ The following functions are covered so far:
 
 - option to suggest an ID (`dl_vuln_id`) for a vulnerability based on the
   given configuration (see [Vulnerability ID Suggestion](#vulnerability-id-suggestion))
+- option to automatically assign the suggested `dl_vuln_id`, switched by
+  `csaf.vulnid.autoassign` (default: on; done by the frontend, see
+  [Vulnerability ID Suggestion](#vulnerability-id-suggestion))
 
 Additional features and requirements are:
 
@@ -810,10 +813,14 @@ Concept:
 - The ID is `VULN-` + optional `<infix>-` + counter, e.g. `VULN-0001` or
   `VULN-CVE-2000-0001`. The counter is per document, so no global counter or
   additional persistence is needed.
+- If `csaf.vulnid.autoassign` is `true`, the frontend assigns the suggested ID
+  automatically (e.g. to new vulnerabilities) instead of only offering it. The
+  backend still only delivers the value (`vulnId.autoassign`).
 
 Configuration: an optional infix (default: none) and the number of counter
-digits (default: 4, allowed: 1 to 18), set by `csaf.vulnid.infix` and
-`csaf.vulnid.digits` (allowed values and variables: see
+digits (default: 4, allowed: 1 to 18), set by `csaf.vulnid.infix`,
+`csaf.vulnid.digits` and a switch `csaf.vulnid.autoassign` (boolean, default:
+`true`) for the automatic assignment (allowed values and variables: see
 [README](../README.md#vulnerability-ids)).
 
 The ID suggested by the frontend is `VULN-` + (`<infix>-` if set) + counter.

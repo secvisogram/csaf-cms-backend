@@ -98,8 +98,8 @@ backend only provides the configuration via `GET /api/v1/configuration` (see Swa
 |---|---|---|
 | `CSAF_VULNID_INFIX` | *(empty, no infix)* | Empty or segments of `0-9A-Za-z._` separated by single `-`, i.e. matching `^[0-9A-Za-z._]+(-[0-9A-Za-z._]+)*$` (e.g. `CVE-2000`; not `-A`, `A-`, `A--B`, `A B`) |
 | `CSAF_VULNID_DIGITS` | `4` | Integer from 1 to 18: number of digits of the zero padded counter |
-
-An invalid value is logged as an error and replaced by the default (no infix, 4 digits); the backend still starts. Every valid configuration yields IDs matching
+| `CSAF_VULNID_AUTOASSIGN` | `true` | Boolean (`true` or `false`): switches the automatic assignment on/off |
+An invalid value is logged as an error and replaced by the default (no infix, 4 digits, automatic assignment on); the backend still starts. Every valid configuration yields IDs matching
 `^VULN-[0-9A-Za-z._-]+$` with at least 6 characters.
 
 ### Management of engine data

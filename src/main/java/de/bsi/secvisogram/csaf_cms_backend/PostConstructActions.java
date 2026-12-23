@@ -69,6 +69,7 @@ public class PostConstructActions {
         LOG.info("csaf.references.regeneration is configured to {}.", advisoryService.getSelfRefRegenerationMode());
         LOG.info("csaf.vulnid.infix is configured to '{}' (empty = no infix).", vulnIdConfiguration.getInfix());
         LOG.info("csaf.vulnid.digits is configured to {}.", vulnIdConfiguration.getDigits());
+        LOG.info("csaf.vulnid.autoassign is configured to {}.", vulnIdConfiguration.isAutoAssign());
 
         LOG.info(CONFIG_LOG_SEPARATOR);
     }

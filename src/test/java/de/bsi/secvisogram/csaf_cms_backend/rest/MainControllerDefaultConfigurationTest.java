@@ -39,6 +39,6 @@ class MainControllerDefaultConfigurationTest {
     void configurationReturnsDefaults() throws Exception {
         this.mockMvc.perform(get("/api/v1/configuration"))
                 .andExpect(status().isOk())
-                .andExpect(content().json("{\"vulnId\": {\"infix\": \"\", \"digits\": 4}}"));
+                .andExpect(content().json("{\"vulnId\": {\"infix\": \"\", \"digits\": 4, \"autoassign\": true}}"));
     }
 }

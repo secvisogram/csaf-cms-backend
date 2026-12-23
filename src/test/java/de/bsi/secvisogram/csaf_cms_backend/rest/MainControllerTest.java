@@ -35,7 +35,7 @@ public class MainControllerTest {
 
         @Bean
         VulnIdConfiguration vulnIdConfiguration() {
-            return new VulnIdConfiguration("CVE-2000", "6");
+            return new VulnIdConfiguration("CVE-2000", "6", "false");
         }
 
         @Bean
@@ -56,8 +56,6 @@ public class MainControllerTest {
     }
 
     @Test
-    //TODO: Check, if and how this can be removed, because the endpoint is 
-    //      accessable without authentication
     @WithMockUser()
     void aboutTest() throws Exception {
       MockHttpServletRequestBuilder m = get("/api/v1/about");
@@ -72,7 +70,7 @@ public class MainControllerTest {
     void configurationTest() throws Exception {
         this.mockMvc.perform(get("/api/v1/configuration"))
                 .andExpect(status().isOk())
-                .andExpect(content().json("{\"vulnId\": {\"infix\": \"CVE-2000\", \"digits\": 6}}"));
+                .andExpect(content().json("{\"vulnId\": {\"infix\": \"CVE-2000\", \"digits\": 6, \"autoassign\": false}}"));
     }
 
 }
