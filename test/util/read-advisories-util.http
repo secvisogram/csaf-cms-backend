@@ -7,7 +7,7 @@
 @username = publisher
 @password = publisher
 # Replace with an advisory UUID returned by the list request.
-@advisoryId = 24525992-7886-42ed-a9c1-cb3e87e6b264
+@advisoryId = c2049d75-a64e-49d9-9fd8-4014375bcff1
 
 # Obtain an access token for the CMS API.
 POST {{keycloakBaseUrl}}/realms/{{realm}}/protocol/openid-connect/token
@@ -40,4 +40,11 @@ Authorization: Bearer {{accessToken}}
 # Load one advisory by its UUID.
 GET {{apiBaseUrl}}/advisories/{{advisoryId}}
 Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
+
+# Export one advisory as HTML (CSAF 2.1 template).
+GET {{apiBaseUrl}}/advisories/{{advisoryId}}/csaf?format=HTML
+Accept: text/html
 Authorization: Bearer {{accessToken}}

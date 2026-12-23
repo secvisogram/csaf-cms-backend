@@ -129,10 +129,10 @@ Follow these steps **in order**:
    as well as [weasyprint (tested with version 56.0)](https://weasyprint.org/)
    and make sure both are in your PATH.
 
-7. (optional for exports) Define the path to a company logo that should be
-   used in the exports through the environment variable
-   `CSAF_COMPANY_LOGO_PATH`. The path can either be relative to the project
-   root or absolute. See `.env.example` for an example.
+7. (optional) Define the path to a company logo that should be
+   used in HTML advisory exports through `CSAF_COMPANY_LOGO_PATH`. The path can
+   either be relative to the project root or absolute. See `.env.example` for an
+   example.
 
 8. `backend-cms` is now running. If you are actively working on backend
    code, see [Debugging the backend](#debugging-the-backend) below for the
