@@ -2,6 +2,7 @@ package de.bsi.secvisogram.csaf_cms_backend.exception;
 
 public enum CsafExceptionKey {
     AdvisoryNotFound,
+    AdvisoryVersionNotFound,
     CsafHasNoDocumentNode,
     NoPermissionForAdvisory,
     InvalidDateTimeFormat,
@@ -19,5 +20,6 @@ public enum CsafExceptionKey {
     ImportVersioningTypeMismatch,
     AdvisoryNotPublished,
     TrackingIdAlreadyAssigned,
-    CsafHasWrongRevision;
+    CsafHasWrongRevision,
+    InvalidVersionReference;
 }
