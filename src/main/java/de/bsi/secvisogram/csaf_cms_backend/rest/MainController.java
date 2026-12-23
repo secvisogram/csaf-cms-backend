@@ -1,6 +1,8 @@
 package de.bsi.secvisogram.csaf_cms_backend.rest;
 
 import de.bsi.secvisogram.csaf_cms_backend.SecvisogramApplication;
+import de.bsi.secvisogram.csaf_cms_backend.rest.response.FrontendConfigurationResponse;
+import de.bsi.secvisogram.csaf_cms_backend.service.FrontendConfigurationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -28,7 +30,10 @@ public class MainController {
 
     @Autowired
     private BuildProperties buildProperties;
-    
+
+    @Autowired
+    private FrontendConfigurationService frontendConfigurationService;
+
     @GetMapping(value = "about")
     @Operation(summary = "Current version", 
       tags = {"Main"},
@@ -55,4 +60,10 @@ public class MainController {
         return "{\"version\":\"" + buildProperties.getVersion() + "\"}";
     }
 
+    @GetMapping(value = "configuration", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Frontend configuration",
+      description = "Get the configuration settings of the backend that are relevant for the frontend.")
+    public FrontendConfigurationResponse configuration() {
+        return frontendConfigurationService.getConfiguration();
+    }
 }
