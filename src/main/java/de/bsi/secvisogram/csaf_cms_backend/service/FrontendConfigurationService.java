@@ -27,6 +27,7 @@ public class FrontendConfigurationService {
     }
 
     private FrontendConfigurationResponse.VulnId vulnId() {
-        return new FrontendConfigurationResponse.VulnId(vulnIdConfiguration.getInfix(), vulnIdConfiguration.getDigits());
+        return new FrontendConfigurationResponse.VulnId(vulnIdConfiguration.getInfix(), vulnIdConfiguration.getDigits(),
+                vulnIdConfiguration.isAutoAssign());
     }
 }

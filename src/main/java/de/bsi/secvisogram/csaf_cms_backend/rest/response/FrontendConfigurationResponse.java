@@ -15,9 +15,10 @@ public record FrontendConfigurationResponse(VulnId vulnId) {
      * Format of vulnerability ids: VULN-[infix-]counter.
      *
      * @param infix  optional infix, empty if not configured
-     * @param digits number of digits of the zero padded counter
+     * @param digits     number of digits of the zero padded counter
+     * @param autoassign automatic id assignment on/off
      */
     @Schema(name = "VulnIdConfiguration")
-    public record VulnId(String infix, int digits) {
+    public record VulnId(String infix, int digits, boolean autoassign) {
     }
 }

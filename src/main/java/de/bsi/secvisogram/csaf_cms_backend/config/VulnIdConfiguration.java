@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 /**
  * Configuration of the format of vulnerability ids (/vulnerabilities[]/id):
- * {@code VULN-[<infix>-]<counter>}. Invalid values are logged and replaced by the defaults (no infix, 4 digits).
+ * {@code VULN-[<infix>-]<counter>}. Invalid values are logged and replaced by the defaults (no infix, 4 digits, automatic assignment on).
  */
 @Component
 public class VulnIdConfiguration {
@@ -23,11 +23,14 @@ public class VulnIdConfiguration {
 
     private final String infix;
     private final int digits;
+    private final boolean autoAssign;
 
     public VulnIdConfiguration(@Value("${csaf.vulnid.infix:}") String infix,
-                               @Value("${csaf.vulnid.digits:" + DEFAULT_DIGITS + "}") String digits) {
+                               @Value("${csaf.vulnid.digits:" + DEFAULT_DIGITS + "}") String digits,
+                               @Value("${csaf.vulnid.autoassign:true}") String autoAssign) {
         this.infix = parseInfix(infix);
         this.digits = parseDigits(digits);
+        this.autoAssign = parseAutoAssign(autoAssign);
     }
 
     private static String parseInfix(String value) {
@@ -54,11 +57,27 @@ public class VulnIdConfiguration {
         return DEFAULT_DIGITS;
     }
 
+    private static boolean parseAutoAssign(String value) {
+        String trimmed = value == null ? "" : value.trim();
+        if ("false".equalsIgnoreCase(trimmed)) {
+            return false;
+        }
+        if (!"true".equalsIgnoreCase(trimmed)) {
+            LOG.error("Invalid value '{}' for property csaf.vulnid.autoassign. It must be true or false. "
+                    + "Falling back to the default (true).", value);
+        }
+        return true;
+    }
+
     public String getInfix() {
         return infix;
     }
 
     public int getDigits() {
         return digits;
+    }
+
+    public boolean isAutoAssign() {
+        return autoAssign;
     }
 }
