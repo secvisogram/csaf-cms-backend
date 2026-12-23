@@ -1,18 +1,19 @@
 package de.bsi.secvisogram.csaf_cms_backend.model.template;
 
 import de.bsi.secvisogram.csaf_cms_backend.config.CsafRoles;
-import java.io.IOException;
-import java.nio.file.FileSystem;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Arrays;
-import java.util.Optional;
+import de.bsi.secvisogram.csaf_cms_backend.model.CsafVersion;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Optional;
 
 /**
  * Service to load all templates or the content of a specific template
@@ -36,6 +37,20 @@ public class DocumentTemplateService {
         String templatesJson = Files.readString(templateFilePath);
 
         return DocumentTemplateReader.json2TemplateDescriptions(templatesJson);
+    }
+
+    /**
+     * Read the templates of the given CSAF version from the template file
+     * @param csafVersion the CSAF version of the templates, null for the templates of all versions
+     * @return the matching templates
+     * @throws IOException error reading the files
+     */
+    @Secured({CsafRoles.ROLE_REGISTERED, CsafRoles.ROLE_AUDITOR})
+    public DocumentTemplateDescription[] getAllTemplates(CsafVersion csafVersion) throws IOException {
+
+        return Arrays.stream(this.getAllTemplates())
+                .filter(template -> csafVersion == null || csafVersion == template.getCsafVersion())
+                .toArray(DocumentTemplateDescription[]::new);
     }
 
 
