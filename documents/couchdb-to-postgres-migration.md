@@ -40,8 +40,10 @@ See file **V1__initial_schema.sql** for the full schema definition. The
 following is a summary of the most important points:
 
 Each of the seven CouchDB document types becomes its own table. The full
-CSAF document is kept as a `JSONB` column rather than normalized into
-relational columns.
+CSAF document is kept as one JSON value rather than normalized into
+relational columns. It is stored twice: `csaf` (`TEXT`) holds the document
+unchanged, because `JSONB` does not preserve the order of the keys; `csaf_jsonb`
+(`JSONB`) is set from it by a trigger and is used for searching.
 
 Indexes cover the columns the application actually filters or joins on:
 workflow state, owner, the advisory/comment foreign keys, and the tracking
@@ -161,5 +163,5 @@ Known data issues the tool handles or reports:
 | One-time data-migration tool (Section 5) | Separate project (`cms-db-migration-tool`, released as jar and container image, with upgrade guides). Needed only if CouchDB data must be preserved |
 | Remaining CouchDB-era classes (field-name constants, exception types) | Renamed out of the `couchdb` package: exceptions are in `db`, the field-name enums in `json.field`, and `CouchDbField` became `LegacyDocumentField`. They still serve the JSON wrappers (`_id`, `_rev` and `type` handling). Can be replaced in a new iteration. |
 | Search predicates pushed down into SQL (Section 4) | Done for the advisory list and the advisory version list. |
-| Server-side paging | Open. Filtering now runs in SQL, so a database-level `LIMIT`/`OFFSET` can be added correctly. It is not implemented yet. |
+| Server-side paging | Done in `GET /api/v2/advisories` (`LIMIT`/`OFFSET` and sorting in SQL, see `architecture-decisions.md`, "Search (API v2)"). `GET /api/v1/advisories` is still unpaged. |
 | Index support for CSAF-path filters | Open. See Section 4. Add an index or a different predicate shape only if measurements show a need. |

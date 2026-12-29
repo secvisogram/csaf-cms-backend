@@ -7,6 +7,7 @@ import static java.time.LocalDateTime.from;
 import static java.time.format.DateTimeFormatter.ISO_DATE_TIME;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
+import com.flipkart.zjsonpatch.DiffFlags;
 import com.flipkart.zjsonpatch.Jackson3JsonDiff;
 import com.flipkart.zjsonpatch.Jackson3JsonPatch;
 import com.vdurmont.semver4j.Semver;
@@ -28,6 +29,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -898,6 +900,33 @@ public class AdvisoryWrapper {
     public static JsonNode calculateJsonDiff(JsonNode source, JsonNode target) {
 
         return Jackson3JsonDiff.asJson(source, target);
+    }
+
+    /**
+     * Like {@link #calculateJsonDiff}, but every operation shows the change by itself: only add, remove and replace
+     * (no move or copy), the old value of a replace is in fromValue and the one of a remove in value.
+     * Applying the patch to source still yields target.
+     *
+     * <p>Examples, first the result of {@link #calculateJsonDiff}, then the one of this method:
+     * <pre>{@code
+     * title changed from "Old" to "New":
+     *   {"op":"replace", "path":"/title", "value":"New"}
+     *   {"op":"replace", "path":"/title", "fromValue":"Old", "value":"New"}
+     *
+     * lang "de" removed:
+     *   {"op":"remove", "path":"/lang"}
+     *   {"op":"remove", "path":"/lang", "value":"de"}
+     *
+     * }</pre>
+     *
+     * @param source the old document, the changes start from it
+     * @param target the new document, the changes lead to it
+     * @return the changes as a JSON Patch, empty if there are none
+     */
+    public static JsonNode calculateReadableJsonDiff(JsonNode source, JsonNode target) {
+
+        return Jackson3JsonDiff.asJson(source, target, EnumSet.of(DiffFlags.ADD_ORIGINAL_VALUE_ON_REPLACE,
+                DiffFlags.OMIT_MOVE_OPERATION, DiffFlags.OMIT_COPY_OPERATION));
     }
 
     /**

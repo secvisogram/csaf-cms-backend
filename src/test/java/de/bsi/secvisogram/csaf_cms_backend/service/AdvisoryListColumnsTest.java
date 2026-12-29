@@ -273,6 +273,86 @@ public class AdvisoryListColumnsTest {
         assertEquals(1, countV2(OperatorExpression.equal("draft", "document", "tracking", "status")));
     }
 
+    private static final String WITH_REVISIONS = """
+            {"document": {"category": "csaf_base", "title": "Revisions",
+              "publisher": {"category": "vendor", "name": "Example Inc.", "namespace": "https://example.com"},
+              "tracking": {"id": "ID-R", "version": "2",
+                "revision_history": [
+                  {"date": "2024-01-01T10:00:00+02:00", "number": "1", "summary": "Initial version"},
+                  {"date": "2024-03-01T00:00:00Z", "number": "2", "summary": "Fixed the Typo"},
+                  {"date": "yesterday", "number": 3}]}}}""";
+
+    @Test
+    @WithMockUser(username = "author1", authorities = {CsafRoles.ROLE_REGISTERED, CsafRoles.ROLE_AUTHOR})
+    public void publisherAndRevisionHistoryColumns() throws Exception {
+        insert(WITH_REVISIONS);
+        insert(GAMMA);
+        Map<String, Object> row = jdbc.queryForMap("""
+                SELECT publisher_category, publisher_namespace, revision_numbers, revision_summaries,
+                       (SELECT array_agg(d AT TIME ZONE 'UTC' ORDER BY d) FROM unnest(revision_dates) d) AS dates
+                  FROM advisories WHERE tracking_id = 'ID-R'""");
+        assertEquals("vendor", row.get("publisher_category"));
+        assertEquals("https://example.com", row.get("publisher_namespace"));
+        // a revision number that is not a string and a date that is not a date-time are skipped
+        assertEquals(List.of("1", "2"), array(row.get("revision_numbers")));
+        assertEquals(List.of("Initial version", "Fixed the Typo"), array(row.get("revision_summaries")));
+        assertEquals(2, array(row.get("dates")).size());
+
+        // a document without publisher and revision history: NULL and empty arrays, the write succeeds
+        Map<String, Object> empty = jdbc.queryForMap("""
+                SELECT publisher_category, publisher_namespace, revision_dates, revision_numbers, revision_summaries
+                  FROM advisories WHERE document_title = 'Gamma'""");
+        assertNull(empty.get("publisher_category"));
+        assertNull(empty.get("publisher_namespace"));
+        assertEquals(List.of(), array(empty.get("revision_dates")));
+        assertEquals(List.of(), array(empty.get("revision_numbers")));
+        assertEquals(List.of(), array(empty.get("revision_summaries")));
+    }
+
+    @Test
+    @WithMockUser(username = "author1", authorities = {CsafRoles.ROLE_REGISTERED, CsafRoles.ROLE_AUTHOR})
+    public void filterOnPublisherAndRevisionHistory() throws Exception {
+        seed();
+        insert(WITH_REVISIONS);
+        assertEquals(1, countV2(OperatorExpression.equal("vendor", "csaf", "document", "publisher", "category")));
+        assertEquals(0, countV2(OperatorExpression.equal("coordinator", "document", "publisher", "category")));
+        assertEquals(1, countV2(OperatorExpression.equal("https://example.com", "csaf", "document", "publisher",
+                "namespace")));
+        assertEquals(1, countV2(OperatorExpression.containsIgnoreCase("EXAMPLE.COM", "document", "publisher",
+                "namespace")));
+
+        String[] number = {"csaf", "document", "tracking", "revision_history", "number"};
+        assertEquals(1, countV2(OperatorExpression.equal("2", number)));
+        assertEquals(0, countV2(OperatorExpression.equal("3", number)));
+        // some element differs; documents without a revision history never match
+        assertEquals(1, countV2(OperatorExpression.notEqual("1", number)));
+
+        String[] summary = {"csaf", "document", "tracking", "revision_history", "summary"};
+        assertEquals(1, countV2(OperatorExpression.containsIgnoreCase("typo", summary)));
+        assertEquals(1, countV2(OperatorExpression.equal("Initial version", summary)));
+        assertEquals(0, countV2(OperatorExpression.containsIgnoreCase("nothing", summary)));
+    }
+
+    @Test
+    @WithMockUser(username = "author1", authorities = {CsafRoles.ROLE_REGISTERED, CsafRoles.ROLE_AUTHOR})
+    public void revisionDateIsComparedAsInstant() throws Exception {
+        seed();
+        insert(WITH_REVISIONS);
+        String[] date = {"csaf", "document", "tracking", "revision_history", "date"};
+        // the same instant as the first revision, written with another offset
+        assertEquals(1, countV2(OperatorExpression.equal("2024-01-01T08:00:00Z", date)));
+        assertEquals(0, countV2(OperatorExpression.equal("2024-01-01T10:00:00Z", date)));
+        assertEquals(1, countV2(OperatorExpression.greater("2024-02-01T00:00:00Z", date)));
+        assertEquals(1, countV2(OperatorExpression.less("2024-02-01T00:00:00Z", date)));
+        assertEquals(0, countV2(OperatorExpression.greater("2024-03-01T00:00:00Z", date)));
+        assertEquals(1, countV2(OperatorExpression.greaterOrEqual("2024-03-01T00:00:00Z", date)));
+        assertEquals(0, countV2(OperatorExpression.less("2024-01-01T08:00:00Z", date)));
+
+        Exception notADate = assertThrows(Exception.class, () -> countV2(OperatorExpression.equal("yesterday", date)));
+        assertTrue(notADate.getMessage().contains("ISO-8601"), notADate.getMessage());
+        assertThrows(Exception.class, () -> countV2(OperatorExpression.containsIgnoreCase("2024", date)));
+    }
+
     @Test
     @WithMockUser(username = "author1", authorities = {CsafRoles.ROLE_REGISTERED, CsafRoles.ROLE_AUTHOR})
     public void releaseDateIsComparedAsInstant() throws Exception {

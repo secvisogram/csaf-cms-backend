@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
 /** Executes the advisory list query without selecting the large document columns. */
 @Service
@@ -92,6 +93,29 @@ public class AdvisoryListQueryService {
         return rows.stream().map(row -> new AdvisoryVersionListProjection(
                 row[0].toString(), row[1].toString(), (String) row[2], (String) row[3],
                 (String) row[4], (String) row[5], row[6] == null ? null : row[6].toString())).toList();
+    }
+
+    /**
+     * All version snapshots of one advisory, newest first, without selecting the large document columns. The release
+     * date is the text of the document, so that the view permission is checked on the same value as for a single
+     * snapshot.
+     */
+    public List<AdvisoryVersionProjection> findVersionsOfAdvisory(UUID advisoryId) {
+        var query = entityManager.createNativeQuery("""
+                SELECT id, workflow_state, owner, tracking_id, document_title,
+                       csaf_jsonb #>> '{document,tracking,version}',
+                       csaf_jsonb #>> '{document,tracking,current_release_date}',
+                       created_at
+                  FROM advisory_versions
+                 WHERE advisory_id = :advisoryId
+                 ORDER BY created_at DESC, id
+                """);
+        query.setParameter("advisoryId", advisoryId);
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = query.getResultList();
+        return rows.stream().map(row -> new AdvisoryVersionProjection(
+                row[0].toString(), (String) row[1], (String) row[2], (String) row[3], (String) row[4],
+                (String) row[5], (String) row[6], toIsoInstant(row[7]))).toList();
     }
 
     /**

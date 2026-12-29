@@ -85,6 +85,16 @@ public class PostgresRepositoryService {
     }
 
     /**
+     * Check whether an advisory exists, without loading its document.
+     *
+     * @param id the advisory UUID
+     * @return true if there is an advisory with this ID
+     */
+    public boolean existsAdvisoryById(UUID id) {
+        return advisoryRepository.existsById(id);
+    }
+
+    /**
      * Delete the advisory.
      *
      * @param entity the advisory to delete
@@ -141,6 +151,16 @@ public class PostgresRepositoryService {
      */
     public AdvisoryVersionEntity saveAdvisoryVersion(AdvisoryVersionEntity entity) {
         return advisoryVersionRepository.save(entity);
+    }
+
+    /**
+     * Find an advisory version snapshot by its own ID (not the ID of the advisory).
+     *
+     * @param id the ID of the version snapshot
+     * @return an Optional containing the entity, or empty if not found
+     */
+    public Optional<AdvisoryVersionEntity> findAdvisoryVersionById(UUID id) {
+        return advisoryVersionRepository.findById(id);
     }
 
     // --- Audit Trail Document operations ---
