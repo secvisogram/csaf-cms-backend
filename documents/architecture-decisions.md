@@ -32,6 +32,9 @@ The following functions are covered so far:
 - option to automatically assign the suggested `dl_vuln_id`, switched by
   `csaf.vulnid.autoassign` (default: on; done by the frontend, see
   [Vulnerability ID Suggestion](#vulnerability-id-suggestion))
+- support the creation of `$.document.involvement` by tracking the relationship
+  between vulnerabilities and actions (done by the editor, see
+  [Involvement Tracking](#involvement-tracking))
 
 Additional features and requirements are:
 
@@ -791,6 +794,8 @@ Decision:
   values, so the frontend never has to handle invalid configuration.
 - New settings extend the response in a backward compatible way (new fields or
   groups).
+- [Involvement Tracking](#involvement-tracking) has no setting and is not part
+  of the response.
 
 ### Vulnerability ID Suggestion
 
@@ -830,6 +835,53 @@ configuration cannot break the validation against the schema.
 
 - The backend validates the values at startup. An invalid value does not prevent
   the startup: it is logged as an error and replaced by the default.
+
+### Involvement Tracking
+
+CSAF 2.1 Conformance Clause 6 requires support for the creation of
+`$.document.involvement` by tracking the relationship between vulnerabilities
+and actions, so that the information in `involvement` stays correct when
+vulnerability items are added.
+
+Rules from the specification (3.2.2.6.1):
+
+- The relationship is `vulnerabilities[].dl_vuln_id` ↔
+  `document.involvement.actions[].dl_vuln_ids`.
+- An action with `dl_vuln_ids` applies only to the named vulnerabilities. An
+  action without `dl_vuln_ids` applies to all vulnerabilities.
+- A vulnerability without `dl_vuln_id` cannot be named in any action.
+
+Concept:
+
+- The tracking only supports the author while editing. It is done by the
+  Secvisogram editor and derived from the document content alone. The backend
+  neither derives nor stores it, and there is no setting for it. The editor
+  offers it for CSAF 2.1 documents in the form editor.
+- Next to the `dl_vuln_id` of a vulnerability the editor offers
+  - **no control**, if the vulnerability has no `dl_vuln_id` or an action
+    explicitly names the ID in `dl_vuln_ids` (the condition of warning 6.2.57),
+  - **"Add new action"**, if there are no actions,
+  - **"Select action"**, if actions exist and none names the ID.
+
+  An action without `dl_vuln_ids` covers all vulnerabilities, but does not hide
+  the control.
+- "Add new action" creates `involvement` if necessary and adds exactly one
+  action with a generated `action_id` (`ACT-0001`, `ACT-0002`, ...) and the ID
+  in `dl_vuln_ids`. The other fields are left to the author.
+- "Select action" adds the ID to the `dl_vuln_ids` of the selected action only.
+  If the action has no `dl_vuln_ids`, it covers the vulnerability already, so
+  the `dl_vuln_id` is removed from the vulnerability instead and no action
+  changes.
+- A new action is incomplete: `involvement` requires `entities`, and an action
+  requires `acting_entity_refs`, `category`, `date` and `status`. The document
+  is invalid until the author has completed them, so the frontend does not
+  allow saving it before.
+
+Validation stays in `csaf-validator-lib` and is not changed: 6.1.65.1 (a
+referenced ID does not exist), 6.2.57 (a defined ID is never referenced by an
+action) and 6.3.26.1 (a vulnerability is not covered by any action). Renaming or
+deleting a vulnerability does not update the actions; the validator tests
+report the resulting inconsistency.
 
 ### Advisory Workflow
 
